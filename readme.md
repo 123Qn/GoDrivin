@@ -1,1 +1,1 @@
-Capstone project for Group s2602
+Capstone project for Group s2602 - Go Drivin
