@@ -29,7 +29,7 @@ CREATE TABLE bookingOffers (
     description TEXT
 );
 
--- Create a fake entry
+-- Create a sample entry
 INSERT INTO bookingOffers
     (venue_name, address, type, regular_price, special_price, expiry_date, description)
 VALUES
