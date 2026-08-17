@@ -1,11 +1,13 @@
 /*
-SQL commands used to create the database
-  "sudo -u postgres psql"
+This file contains the SQL commands used to create the database
 
 We may need some kind of script to re-create/destory the database each time?
 DROP DATABASE dbprototype;
 REVOKE ALL ON SCHEMA public FROM admin;
 DROP USER admin;
+
+"sudo -u postgres psql"
+"sudo -u postgres psql -d dbprototype"
 
 */ 
 
@@ -13,10 +15,19 @@ CREATE DATABASE dbprototype;
 CREATE USER admin_user WITH PASSWORD 'admin_password';
 GRANT ALL PRIVILEGES ON DATABASE dbprototype TO admin_user;
 
-
-
 ALTER DATABASE dbprototype OWNER TO admin_user; -- This command fixed error messages
 
+-- Create a table for booking info
+CREATE TABLE bookings (
+    id SERIAL PRIMARY KEY,
+    venue_name VARCHAR(255) NOT NULL,
+    address VARCHAR(500) NOT NULL,
+    type VARCHAR(50) NOT NULL,
+    regular_price DECIMAL(10, 2) NOT NULL,
+    special_price DECIMAL(10, 2),
+    expiry_date TIMESTAMP,
+    description TEXT
+);
 
 -- MAY NEED TO USE .env FILE TO STORE  PASSWORD INSTEAD
 
