@@ -76,9 +76,9 @@ WSGI_APPLICATION = 'backend.wsgi.application'
 DATABASES = {
     "default": {
         "ENGINE": "django.db.backends.postgresql",
-        "NAME": "myproject",
-        "USER": "myproject_user",
-        "PASSWORD": "your_password",
+        "NAME": "GoDrivinPrototypeDB",
+        "USER": "admin_user",
+        "PASSWORD": "admin_password",
         "HOST": "localhost",
         "PORT": "5432",
     }
