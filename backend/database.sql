@@ -18,7 +18,7 @@ GRANT ALL PRIVILEGES ON DATABASE dbprototype TO admin_user;
 ALTER DATABASE dbprototype OWNER TO admin_user; -- This command fixed error messages
 
 -- Create a table for booking info
-CREATE TABLE bookings (
+CREATE TABLE bookingOffers (
     id SERIAL PRIMARY KEY,
     venue_name VARCHAR(255) NOT NULL,
     address VARCHAR(500) NOT NULL,
@@ -29,6 +29,20 @@ CREATE TABLE bookings (
     description TEXT
 );
 
--- MAY NEED TO USE .env FILE TO STORE  PASSWORD INSTEAD
+-- Create a fake entry
+INSERT INTO bookingOffers
+    (venue_name, address, type, regular_price, special_price, expiry_date, description)
+VALUES
+    (
+        'Test Venue',
+        '123 George Street, Sydney, NSW',
+        'Hotel',
+        200.00,
+        149.99,
+        '2026-08-20 23:59:59',
+        'Test Venue for mock database.'
+    );
+
+-- MAY NEED TO USE .env FILE TO STORE ADMIN PASSWORD INSTEAD
 
 
