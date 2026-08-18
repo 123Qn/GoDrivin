@@ -16,7 +16,9 @@ Including another URLconf
 """
 from django.contrib import admin
 from django.urls import path
+from rezdy.views import rezdy_test #From rezdy app.
 
 urlpatterns = [
     path('admin/', admin.site.urls),
+        path("rezdy-test/", rezdy_test),
 ]

@@ -17,6 +17,8 @@ GRANT ALL PRIVILEGES ON DATABASE dbprototype TO admin_user;
 
 ALTER DATABASE dbprototype OWNER TO admin_user; -- This command fixed error messages
 
+\connect dbprototype
+
 -- Create a table for booking info
 CREATE TABLE bookingOffers (
     id SERIAL PRIMARY KEY,
