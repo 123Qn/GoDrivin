@@ -75,7 +75,7 @@ class ProductLocationAddress(models.Model):
     longitude = models.DecimalField(max_digits=9, decimal_places=6)
 
 
-# Will need to check this. The demo JSON for the "images" is empty. 
+# Will need to check this. The demo JSON for the "images" is empty. Will they be URLs? 
 #
 # class ProductImage(models.Model):
 #     product = models.ForeignKey(Product,on_delete=models.CASCADE,related_name="images")
@@ -90,9 +90,16 @@ class ProductLocationAddress(models.Model):
 
 
 
+
+
+#########################################################################################
+
+# Other tables
+
 class User(models.Model):
     providerUserID = models.TextField(unique=True) # The 3rd party login token (e.g. Google)
     provider = models.TextField()
+    # No first name/last name? Counts as Personal Identifiable Information (PII)?
 
 class Booking(models.Model):
     user = models.ForeignKey(User, to_field="providerUserID", on_delete=models.CASCADE, related_name="bookings")
