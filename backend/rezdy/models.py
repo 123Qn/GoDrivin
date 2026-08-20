@@ -1,6 +1,9 @@
 from django.db import models
 
-# Create your models here.
+
+# The following 5 classes are all for storing the JSON API output:
+#   Product, ProductPriceOption, ProductBookingField, ProductLocationAddress, and ProductImage.
+# This is because some of the JSON data is nested (e.g. multiple pricing options per product), so multiple tables.
 
 class Product(models.Model):
     productType = models.TextField()
@@ -71,16 +74,37 @@ class ProductLocationAddress(models.Model):
     latitude = models.DecimalField(max_digits=9, decimal_places=6)
     longitude = models.DecimalField(max_digits=9, decimal_places=6)
 
-class ProductImage(models.Model):
-    product = models.ForeignKey(
-        Product,
-        on_delete=models.CASCADE,
-        related_name="images"
-    )
-    item_url = models.URLField()
-    thumbnail_url = models.URLField()
-    medium_size_url = models.URLField()
-    large_size_url = models.URLField()
+
+# Will need to check this. The demo JSON for the "images" is empty. 
+#
+# class ProductImage(models.Model):
+#     product = models.ForeignKey(Product,on_delete=models.CASCADE,related_name="images")
+#     item_url = models.URLField()
+#     thumbnail_url = models.URLField()
+#     medium_size_url = models.URLField()
+#     large_size_url = models.URLField()
+
+# Languages and Tags? Separate Tables?
 
 
-# Languages and Tags?
+
+
+
+class User(models.Model):
+    providerUserID = models.TextField(unique=True) # The 3rd party login token (e.g. Google)
+    provider = models.TextField()
+
+class Booking(models.Model):
+    user = models.ForeignKey(User, to_field="providerUserID", on_delete=models.CASCADE, related_name="bookings")
+    orderNumber = models.TextField() # Rezdy docs examples contain numbers + letters
+    
+    # These might be unnessary? Rezdy docs says you can get all booking info with GET + orderNumber
+    status = models.TextField() # e.g. CONFIRMED
+    dateCreated = models.DateTimeField()
+    dateConfirmed = models.DateTimeField()
+    datePaid = models.DateTimeField()
+    
+
+
+
+
