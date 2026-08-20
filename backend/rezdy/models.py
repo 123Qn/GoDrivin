@@ -48,7 +48,7 @@ class ProductPriceOption(models.Model):
     
     price = models.DecimalField(max_digits=10, decimal_places=2)
     label = models.TextField()
-    id = models.IntegerField()
+    priceOptionID = models.IntegerField()
     seats_used = models.IntegerField()
     productCode = models.TextField()
 
