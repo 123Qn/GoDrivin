@@ -1,4 +1,5 @@
 from django.shortcuts import render
+from .models import Product, ProductPriceOption, ProductBookingField, ProductLocationAddress
 
 # Create your views here.
 import os
@@ -31,6 +32,9 @@ def rezdy_test(request):
         )
 
     data = response.json()
+
+
+    JSONoutputIntoDatabase(data["products"])
 
     tempLat = -33.8688 #Example Latitude
     tempLng = 151.2093 #Example Longitude
@@ -69,3 +73,129 @@ def rezdy_test(request):
         status=response.status_code,
         json_dumps_params={"indent": 2}
     )
+
+# stores the JSON/dictionary output from the API into the database
+# "productJSON" argument is a list of the 100 samples from the API
+def JSONoutputIntoDatabase(productsJSON):
+   
+    # Be careful with the variables productJSON in productsJSON, they look similar.
+    # productsJSON is the 100 sample products, productJSON is just one of these.
+
+    # Optional fields reqiire .get() instead of []
+
+
+
+    # Product table   ----------------------------------------------------
+
+    product_objects = []
+
+    for productJSON in productsJSON:
+        product_objects.append(
+            Product(
+                productType = productJSON["productType"],
+                name = productJSON["name"],
+                shortDescription = productJSON["shortDescription"],
+                description = productJSON["description"],
+                productCode = productJSON["productCode"],
+                internalCode = productJSON.get("internalCode"),
+                supplierId = productJSON["supplierId"],
+                supplierAlias = productJSON["supplierAlias"],
+                supplierName = productJSON["supplierName"],
+                timezone = productJSON["timezone"],
+                advertisedPrice = productJSON.get("advertisedPrice"),
+                currency = productJSON["currency"],
+                unitLabel = productJSON["unitLabel"],
+                unitLabelPlural = productJSON["unitLabelPlural"],
+                quantityRequired = productJSON["quantityRequired"],
+                quantityRequiredMin = productJSON.get("quantityRequiredMin"),
+                quantityRequiredMax = productJSON.get("quantityRequiredMax"),
+                bookingMode = productJSON["bookingMode"],
+                charter = productJSON["charter"],
+                terms = productJSON.get("terms"),
+                latitude = productJSON.get("latitude"),
+                longitude = productJSON.get("longitude"),
+                xeroAccount = productJSON.get("xeroAccount"),
+                confirmMode = productJSON.get("confirmMode"),
+                confirmModeMinParticipants = productJSON.get("confirmModeMinParticipants"),
+                agentPaymentType = productJSON["agentPaymentType"],
+                maxCommissionPercent = productJSON["maxCommissionPercent"],
+                commissionIncludesExtras =productJSON["commissionIncludesExtras"],
+                cancellationPolicyDays = productJSON.get("cancellationPolicyDays"),
+                dateCreated = productJSON["dateCreated"],
+                minimumNoticeMinutes = productJSON.get("minimumNoticeMinutes"),
+                durationMinutes = productJSON.get("durationMinutes"),
+                dateUpdated = productJSON.get("dateUpdated"),
+                pickupId = productJSON.get("pickupId"),
+                isApiBookingSupported = productJSON["isApiBookingSupported"],
+                isMultiProductBookingSupported = productJSON["isMultiProductBookingSupported"]
+            )
+        )
+    
+    Product.objects.bulk_create(product_objects) # Insert into database
+
+
+
+    # ProductPriceOption table   ----------------------------------------------------
+
+    price_option_objects = []
+
+    for productJSON, productObject in zip(productsJSON, product_objects):
+        for priceJSON in productJSON["priceOptions"]:
+            price_option_objects.append(
+                ProductPriceOption(
+                    product=productObject,
+
+                    price = priceJSON["price"],
+                    label = priceJSON["label"],
+                    productid = priceJSON["id"],
+                    seatsUsed = priceJSON["seatsUsed"],
+                    productCode = priceJSON["productCode"]
+                )
+            )
+
+    ProductPriceOption.objects.bulk_create(price_option_objects)
+
+    
+    # ProductBookingField table   ----------------------------------------------------
+   
+    booking_field_objects = []
+
+    for productJSON, productObject in zip(productsJSON, product_objects):
+        for fieldJSON in productJSON["priceOptions"]:
+            booking_field_objects.append(
+                ProductBookingField(
+                    product=productObject,
+
+                    label = fieldJSON["label"],
+                    requiredPerParticipant = fieldJSON.get("requiredPerParticipant"),
+                    requiredPerBooking = fieldJSON.get("requiredPerBooking"),
+                    visiblePerParticipant = fieldJSON.get("visiblePerParticipant"),
+                    visiblePerBooking = fieldJSON.get("visiblePerBooking"),
+                    fieldType = fieldJSON.get("fieldType")
+                )
+            )
+
+    ProductBookingField.objects.bulk_create(booking_field_objects)
+
+    
+    # ProductLocationAddress table   ----------------------------------------------------
+
+    product_location_objects = []
+
+    for productJSON, productObject in zip(productsJSON, product_objects):
+        for locationJSON in productJSON["priceOptions"]:
+            product_location_objects.append(
+                ProductLocationAddress(
+                    product=productObject,
+
+                    addressLine = locationJSON.get("addressLine"),
+                    postCost = locationJSON.get("postCost"),
+                    city = locationJSON.get("city"),
+                    state = locationJSON.get("state"),
+                    countryCode = locationJSON.get("countryCode"),
+                    latitude = locationJSON.get("latitude"),
+                    longitude = locationJSON.get("longitude")
+                )
+            )
+
+    ProductLocationAddress.objects.bulk_create(product_location_objects)

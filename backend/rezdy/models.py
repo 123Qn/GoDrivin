@@ -5,40 +5,44 @@ from django.db import models
 #   Product, ProductPriceOption, ProductBookingField, ProductLocationAddress, and ProductImage.
 # This is because some of the JSON data is nested (e.g. multiple pricing options per product), so multiple tables.
 
+# optional fields require "null=True, blank=True" parameters
+
 class Product(models.Model):
     productType = models.TextField()
     name = models.TextField()
     shortDescription = models.TextField()
     description = models.TextField()
     productCode = models.TextField()
-    internalCode = models.TextField()
+    internalCode = models.TextField(null=True, blank=True)
     supplierId = models.IntegerField()
     supplierAlias = models.TextField()
     supplierName = models.TextField()
     timezone = models.TextField()
-    advertisedPrice = models.DecimalField(max_digits=10, decimal_places=2)
+    advertisedPrice = models.DecimalField(max_digits=10, decimal_places=2, null=True, blank=True)
     currency = models.CharField(max_length=3)
     unitLabel = models.TextField()
     unitLabelPlural = models.TextField()
     quantityRequired = models.BooleanField()
-    quantityRequiredMin = models.IntegerField()
+    quantityRequiredMin = models.IntegerField(null=True, blank=True)
+    quantityRequiredMax = models.IntegerField(null=True, blank=True)
     bookingMode = models.TextField()
     charter = models.BooleanField()
-    terms = models.TextField()
-    latitude = models.DecimalField(max_digits=9, decimal_places=6)
-    longitude = models.DecimalField(max_digits=9, decimal_places=6)
-    xeroAccount = models.TextField()
-    confirmMode = models.TextField()
-    confirmModeMinParticipants = models.IntegerField()
+    terms = models.TextField(null=True, blank=True)
+    latitude = models.DecimalField(max_digits=9, decimal_places=6, null=True, blank=True)
+    longitude = models.DecimalField(max_digits=9, decimal_places=6, null=True, blank=True)
+    xeroAccount = models.TextField(null=True, blank=True)
+    confirmMode = models.TextField(null=True, blank=True)
+    confirmModeMinParticipants = models.IntegerField(null=True, blank=True)
+    confirmModeMaxParticipants = models.IntegerField(null=True, blank=True)
     agentPaymentType = models.TextField()
     maxCommissionPercent = models.DecimalField(max_digits=5, decimal_places=2)
     commissionIncludesExtras = models.BooleanField()
-    cancellationPolicyDays = models.IntegerField()
+    cancellationPolicyDays = models.IntegerField(null=True, blank=True)
     dateCreated = models.DateTimeField()
-    minimumNoticeMinutes = models.IntegerField()
-    durationMinutes = models.IntegerField()
-    dateUpdated = models.DateTimeField()
-    pickupId = models.IntegerField()
+    minimumNoticeMinutes = models.IntegerField(null=True, blank=True)
+    durationMinutes = models.IntegerField(null=True, blank=True)
+    dateUpdated = models.DateTimeField(null=True, blank=True)
+    pickupId = models.IntegerField(null=True, blank=True) 
     isApiBookingSupported = models.BooleanField()
     isMultiProductBookingSupported = models.BooleanField()
 
@@ -48,31 +52,31 @@ class ProductPriceOption(models.Model):
     
     price = models.DecimalField(max_digits=10, decimal_places=2)
     label = models.TextField()
-    priceOptionID = models.IntegerField()
-    seats_used = models.IntegerField()
+    productid = models.IntegerField() # in the JSON its "id", but Django won't allow that name
+    seatsUsed = models.IntegerField()
     productCode = models.TextField()
 
 class ProductBookingField(models.Model):
     product = models.ForeignKey(Product, on_delete=models.CASCADE, related_name="booking_fields")
     
     label = models.TextField()
-    requiredPerParticipant = models.BooleanField()
-    requiredPerBooking = models.BooleanField()
-    visiblePerParticipant = models.BooleanField()
-    visiblePerBooking = models.BooleanField()
-    fieldType = models.TextField()
+    requiredPerParticipant = models.BooleanField(null=True, blank=True)
+    requiredPerBooking = models.BooleanField(null=True, blank=True)
+    visiblePerParticipant = models.BooleanField(null=True, blank=True)
+    visiblePerBooking = models.BooleanField(null=True, blank=True)
+    fieldType = models.TextField(null=True, blank=True)
 
 
 class ProductLocationAddress(models.Model):
     product = models.ForeignKey(Product, on_delete=models.CASCADE, related_name="location_addresses")
 
-    addressLine = models.TextField()
-    postCost = models.TextField()
-    city = models.TextField()
-    state = models.TextField()
-    countryCode = models.TextField()
-    latitude = models.DecimalField(max_digits=9, decimal_places=6)
-    longitude = models.DecimalField(max_digits=9, decimal_places=6)
+    addressLine = models.TextField(null=True, blank=True)
+    postCost = models.TextField(null=True, blank=True)
+    city = models.TextField(null=True, blank=True)
+    state = models.TextField(null=True, blank=True)
+    countryCode = models.TextField(null=True, blank=True)
+    latitude = models.DecimalField(max_digits=9, decimal_places=6, null=True, blank=True)
+    longitude = models.DecimalField(max_digits=9, decimal_places=6, null=True, blank=True)
 
 
 # Will need to check this. The demo JSON for the "images" is empty. Will they be URLs? 
