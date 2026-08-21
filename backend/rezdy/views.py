@@ -5,7 +5,10 @@ from .models import Product, ProductPriceOption, ProductBookingField, ProductLoc
 import os
 from rezdy.utils.geoLocation import haversine
 import requests
+import secrets
+import string
 from django.http import JsonResponse
+from rezdy.models import Booking, User
 
 def rezdy_test(request):
     if request.method != "GET":
@@ -20,19 +23,18 @@ def rezdy_test(request):
 
     headers = {
         #"apiKey": os.environ["REZDY_API_KEY"]
-        "apiKey": "69f708868ddc45eaa1f9b9fad1ddeba5" #Tempkey
+        "apiKey": "69f708868ddc45eaa1f9b9fad1ddeba5" # Tempkey
     }
 
     response = requests.get(url, headers=headers)
 
     if response.status_code != 200:
-        return JsonResponse(
-            response.json(),
-            status=response.status_code
-        )
+        return JsonResponse(response.json(), status=response.status_code)
 
     data = response.json()
 
+    if "products" not in data:
+        return JsonResponse({"error": "Unexpected response shape", "raw": data}, status=502)
 
     JSONoutputIntoDatabase(data["products"])
 
@@ -199,3 +201,89 @@ def JSONoutputIntoDatabase(productsJSON):
             )
 
     ProductLocationAddress.objects.bulk_create(product_location_objects)
+
+def rezdy_Booking(request):
+    if request.method != "GET":
+        return JsonResponse(
+            {
+                "error": "Only GET requests are allowed"
+            },
+            status=405
+        )
+
+    products = Product.objects.all() # Grabs the top 5 records of the database inserted.
+
+    results = [
+        {
+            "name": p.name,
+            "productCode": p.productCode,
+            "latitude": p.latitude,
+            "longitude": p.longitude,
+        }
+        for p in products
+    ]
+
+    return JsonResponse( # Outputs the RESULTS mentioned above.
+        {
+            "count": len(results),
+            "products": results
+        },
+        json_dumps_params={"indent": 2}
+    )
+
+def generate_order_number():
+    characters = string.ascii_uppercase + string.digits
+
+    while True:
+        order_number = ''.join(
+            secrets.choice(characters)
+            for _ in range(6)
+        )
+
+        if not Booking.objects.filter(orderNumber=order_number).exists():
+            return order_number
+
+
+def rezdy_createBooking(request):
+    if request.method != "GET":  # Temporary testing
+        return JsonResponse(
+            {"error": "Only GET requests are allowed"},
+            status=405
+        )
+
+    product = Product.objects.first()
+
+    if product is None:
+        return JsonResponse(
+            {"error": "No products in database yet"},
+            status=404
+        )
+    
+    user = User.objects.first()
+
+    if user is None:
+        return JsonResponse(
+        {"error": "No users in database yet"},
+        status=404
+    )
+
+    order_number = generate_order_number()
+
+    booking = Booking.objects.create(
+        user=user,
+        orderNumber=order_number,
+        status="HELD"
+    )
+
+    return JsonResponse(
+        {
+            "bookingId": booking.id,
+            "productCode": product.productCode,
+            "orderNumber": booking.orderNumber,
+            "status": "held",
+        },
+        status=201
+    )
+
+
+    
