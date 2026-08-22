@@ -292,13 +292,19 @@ def rezdy_createBooking(request):
     )
 
 # Classes for Login Authentication Viewer. This is used to open third-party authenticators.
+# These authenticators generate a DRF auth token (by django) to create a app session for FRONTEND.
 
-class GoogleLogin(SocialLoginView):
+class GoogleLogin(SocialLoginView): # Uses a JWT Login Method. 
     adapter_class = GoogleOAuth2Adapter
 
-class FacebookLogin(SocialLoginView):
+class FacebookLogin(SocialLoginView): # Unknown and has not been implemented yet.
     adapter_class = FacebookOAuth2Adapter
         
+# Some Future implementation needed:
+# - Login Verification via Authorization: Token. 
+# - Re-Login Scenarios to ensure same user.
+
+
 
 
     
