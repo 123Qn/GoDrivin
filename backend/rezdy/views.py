@@ -1,5 +1,5 @@
 from django.shortcuts import render
-from .models import Product, ProductPriceOption, ProductBookingField, ProductLocationAddress
+from .models import Product, ProductPriceOption, ProductBookingField, ProductLocationAddress, Booking, User
 
 # Create your views here.
 import os
@@ -8,7 +8,11 @@ import requests
 import secrets
 import string
 from django.http import JsonResponse
-from rezdy.models import Booking, User
+from dj_rest_auth.registration.views import SocialLoginView
+from allauth.socialaccount.providers.google.views import GoogleOAuth2Adapter
+from allauth.socialaccount.providers.facebook.views import FacebookOAuth2Adapter
+
+# Used to query all suppliers within a 25km radius
 
 def rezdy_test(request):
     if request.method != "GET":
@@ -211,7 +215,7 @@ def rezdy_Booking(request):
             status=405
         )
 
-    products = Product.objects.all() # Grabs the top 5 records of the database inserted.
+    products = Product.objects.all()
 
     results = [
         {
@@ -230,6 +234,8 @@ def rezdy_Booking(request):
         },
         json_dumps_params={"indent": 2}
     )
+
+# Generates a random Order_Number.
 
 def generate_order_number():
     characters = string.ascii_uppercase + string.digits
@@ -284,6 +290,15 @@ def rezdy_createBooking(request):
         },
         status=201
     )
+
+# Classes for Login Authentication Viewer. This is used to open third-party authenticators.
+
+class GoogleLogin(SocialLoginView):
+    adapter_class = GoogleOAuth2Adapter
+
+class FacebookLogin(SocialLoginView):
+    adapter_class = FacebookOAuth2Adapter
+        
 
 
     
