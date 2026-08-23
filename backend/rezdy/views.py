@@ -90,121 +90,105 @@ def JSONoutputIntoDatabase(productsJSON):
     # Optional fields reqiire .get() instead of []
 
 
+    for productJSON in productsJSON:    
 
-    # Product table   ----------------------------------------------------
+        # Product table   ----------------------------------------------------
 
-    product_objects = []
-
-    for productJSON in productsJSON:
-        product_objects.append(
-            Product(
-                productType = productJSON["productType"],
-                name = productJSON["name"],
-                shortDescription = productJSON["shortDescription"],
-                description = productJSON["description"],
-                productCode = productJSON["productCode"],
-                internalCode = productJSON.get("internalCode"),
-                supplierId = productJSON["supplierId"],
-                supplierAlias = productJSON["supplierAlias"],
-                supplierName = productJSON["supplierName"],
-                timezone = productJSON["timezone"],
-                advertisedPrice = productJSON.get("advertisedPrice"),
-                currency = productJSON["currency"],
-                unitLabel = productJSON["unitLabel"],
-                unitLabelPlural = productJSON["unitLabelPlural"],
-                quantityRequired = productJSON["quantityRequired"],
-                quantityRequiredMin = productJSON.get("quantityRequiredMin"),
-                quantityRequiredMax = productJSON.get("quantityRequiredMax"),
-                bookingMode = productJSON["bookingMode"],
-                charter = productJSON["charter"],
-                terms = productJSON.get("terms"),
-                latitude = productJSON.get("latitude"),
-                longitude = productJSON.get("longitude"),
-                xeroAccount = productJSON.get("xeroAccount"),
-                confirmMode = productJSON.get("confirmMode"),
-                confirmModeMinParticipants = productJSON.get("confirmModeMinParticipants"),
-                agentPaymentType = productJSON["agentPaymentType"],
-                maxCommissionPercent = productJSON["maxCommissionPercent"],
-                commissionIncludesExtras =productJSON["commissionIncludesExtras"],
-                cancellationPolicyDays = productJSON.get("cancellationPolicyDays"),
-                dateCreated = productJSON["dateCreated"],
-                minimumNoticeMinutes = productJSON.get("minimumNoticeMinutes"),
-                durationMinutes = productJSON.get("durationMinutes"),
-                dateUpdated = productJSON.get("dateUpdated"),
-                pickupId = productJSON.get("pickupId"),
-                isApiBookingSupported = productJSON["isApiBookingSupported"],
-                isMultiProductBookingSupported = productJSON["isMultiProductBookingSupported"]
-            )
+        product, created = Product.objects.update_or_create(
+            productCode = productJSON["productCode"],
+            
+            defaults = {
+                "productType": productJSON["productType"],
+                "name": productJSON["name"],
+                "shortDescription": productJSON["shortDescription"],
+                "description": productJSON["description"],
+                "internalCode": productJSON.get("internalCode"),
+                "supplierId": productJSON["supplierId"],
+                "supplierAlias": productJSON["supplierAlias"],
+                "supplierName": productJSON["supplierName"],
+                "timezone": productJSON["timezone"],
+                "advertisedPrice": productJSON.get("advertisedPrice"),
+                "currency": productJSON["currency"],
+                "unitLabel": productJSON["unitLabel"],
+                "unitLabelPlural": productJSON["unitLabelPlural"],
+                "quantityRequired": productJSON["quantityRequired"],
+                "quantityRequiredMin": productJSON.get("quantityRequiredMin"),
+                "quantityRequiredMax": productJSON.get("quantityRequiredMax"),
+                "bookingMode": productJSON["bookingMode"],
+                "charter": productJSON["charter"],
+                "terms": productJSON.get("terms"),
+                "latitude": productJSON.get("latitude"),
+                "longitude": productJSON.get("longitude"),
+                "xeroAccount": productJSON.get("xeroAccount"),
+                "confirmMode": productJSON.get("confirmMode"),
+                "confirmModeMinParticipants": productJSON.get("confirmModeMinParticipants"),
+                "agentPaymentType": productJSON["agentPaymentType"],
+                "maxCommissionPercent": productJSON["maxCommissionPercent"],
+                "commissionIncludesExtras": productJSON["commissionIncludesExtras"],
+                "cancellationPolicyDays": productJSON.get("cancellationPolicyDays"),
+                "dateCreated": productJSON["dateCreated"],
+                "minimumNoticeMinutes": productJSON.get("minimumNoticeMinutes"),
+                "durationMinutes": productJSON.get("durationMinutes"),
+                "dateUpdated": productJSON.get("dateUpdated"),
+                "pickupId": productJSON.get("pickupId"),
+                "isApiBookingSupported": productJSON["isApiBookingSupported"],
+                "isMultiProductBookingSupported": productJSON["isMultiProductBookingSupported"]
+            }
         )
-    
-    Product.objects.bulk_create(product_objects) # Insert into database
+        
 
+        # ProductPriceOption table   ----------------------------------------------------
 
+        for price_data in productJSON.get("priceOptions", []):
+            ProductPriceOption.objects.update_or_create(
+                product=product,
+                label=price_data["label"],
 
-    # ProductPriceOption table   ----------------------------------------------------
-
-    price_option_objects = []
-
-    for productJSON, productObject in zip(productsJSON, product_objects):
-        for priceJSON in productJSON["priceOptions"]:
-            price_option_objects.append(
-                ProductPriceOption(
-                    product=productObject,
-
-                    price = priceJSON["price"],
-                    label = priceJSON["label"],
-                    productid = priceJSON["id"],
-                    seatsUsed = priceJSON["seatsUsed"],
-                    productCode = priceJSON["productCode"]
-                )
+                defaults={
+                    "price": price_data["price"],
+                    "productid": price_data["id"],
+                    "seatsUsed": price_data["seatsUsed"],
+                    "productCode": price_data["productCode"]
+                }
             )
 
-    ProductPriceOption.objects.bulk_create(price_option_objects)
 
-    
-    # ProductBookingField table   ----------------------------------------------------
+        # ProductBookingField table ----------------------------------------------------
    
-    booking_field_objects = []
+        for field_data in productJSON.get("bookingFields", []):
+            ProductBookingField.objects.update_or_create(
+                product=product,
+                label = field_data["label"],
 
-    for productJSON, productObject in zip(productsJSON, product_objects):
-        for fieldJSON in productJSON["priceOptions"]:
-            booking_field_objects.append(
-                ProductBookingField(
-                    product=productObject,
+                defaults={
+                    "requiredPerParticipant": field_data.get("requiredPerParticipant"),
+                    "requiredPerBooking": field_data.get("requiredPerBooking"),
+                    "visiblePerParticipant": field_data.get("visiblePerParticipant"),
+                    "visiblePerBooking": field_data.get("visiblePerBooking"),
+                    "fieldType": field_data.get("fieldType")  
+                }
+            )
+        
 
-                    label = fieldJSON["label"],
-                    requiredPerParticipant = fieldJSON.get("requiredPerParticipant"),
-                    requiredPerBooking = fieldJSON.get("requiredPerBooking"),
-                    visiblePerParticipant = fieldJSON.get("visiblePerParticipant"),
-                    visiblePerBooking = fieldJSON.get("visiblePerBooking"),
-                    fieldType = fieldJSON.get("fieldType")
-                )
+
+        # ProductLocationAddress table  ----------------------------------------------------
+
+        location_data = productJSON.get("locationAddress")
+
+        if location_data:
+            ProductLocationAddress.objects.update_or_create(
+                product=product,
+                defaults={
+                    "addressLine": location_data.get("addressLine"),
+                    "postCost": location_data.get("postCost"),
+                    "city": location_data.get("city"),
+                    "state": location_data.get("state"),
+                    "countryCode": location_data.get("countryCode"),
+                    "latitude": location_data.get("latitude"),
+                    "longitude": location_data.get("longitude"),
+                }
             )
 
-    ProductBookingField.objects.bulk_create(booking_field_objects)
-
-    
-    # ProductLocationAddress table   ----------------------------------------------------
-
-    product_location_objects = []
-
-    for productJSON, productObject in zip(productsJSON, product_objects):
-        for locationJSON in productJSON["priceOptions"]:
-            product_location_objects.append(
-                ProductLocationAddress(
-                    product=productObject,
-
-                    addressLine = locationJSON.get("addressLine"),
-                    postCost = locationJSON.get("postCost"),
-                    city = locationJSON.get("city"),
-                    state = locationJSON.get("state"),
-                    countryCode = locationJSON.get("countryCode"),
-                    latitude = locationJSON.get("latitude"),
-                    longitude = locationJSON.get("longitude")
-                )
-            )
-
-    ProductLocationAddress.objects.bulk_create(product_location_objects)
 
 def rezdy_Booking(request):
     if request.method != "GET":

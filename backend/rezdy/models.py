@@ -8,11 +8,12 @@ from django.db import models
 # optional fields require "null=True, blank=True" parameters
 
 class Product(models.Model):
+    productCode = models.TextField(unique=True) # Primary Key
+
     productType = models.TextField()
     name = models.TextField()
     shortDescription = models.TextField()
     description = models.TextField()
-    productCode = models.TextField()
     internalCode = models.TextField(null=True, blank=True)
     supplierId = models.IntegerField()
     supplierAlias = models.TextField()
@@ -56,6 +57,16 @@ class ProductPriceOption(models.Model):
     seatsUsed = models.IntegerField()
     productCode = models.TextField()
 
+    # Only 1 price option for each label
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=["product", "label"],
+                name="unique_product_price_label"
+            )
+        ]
+
+
 class ProductBookingField(models.Model):
     product = models.ForeignKey(Product, on_delete=models.CASCADE, related_name="booking_fields")
     
@@ -65,6 +76,14 @@ class ProductBookingField(models.Model):
     visiblePerParticipant = models.BooleanField(null=True, blank=True)
     visiblePerBooking = models.BooleanField(null=True, blank=True)
     fieldType = models.TextField(null=True, blank=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=["product", "label"],
+                name="unique_product_booking_label"
+            )
+        ]
 
 
 class ProductLocationAddress(models.Model):
@@ -77,6 +96,14 @@ class ProductLocationAddress(models.Model):
     countryCode = models.TextField(null=True, blank=True)
     latitude = models.DecimalField(max_digits=9, decimal_places=6, null=True, blank=True)
     longitude = models.DecimalField(max_digits=9, decimal_places=6, null=True, blank=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=["product"],
+                name="unique_product_location"
+            )
+        ]
 
 
 # Will need to check this. The demo JSON for the "images" is empty. Will they be URLs? 
