@@ -8,7 +8,7 @@ from django.db import models
 # optional fields require "null=True, blank=True" parameters
 
 class Product(models.Model):
-    productCode = models.TextField(unique=True) # Primary Key
+    productCode = models.TextField(unique=True) 
 
     productType = models.TextField()
     name = models.TextField()
@@ -85,6 +85,23 @@ class ProductBookingField(models.Model):
             )
         ]
 
+class ProductImage(models.Model):
+    product = models.ForeignKey(Product, on_delete=models.CASCADE, related_name="booking_images")
+    
+    imageid = models.IntegerField()  # in the JSON its "id", but Django won't allow that name
+
+    itemUrl = models.TextField(null=True, blank=True)
+    thumbnailUrl = models.TextField(null=True, blank=True)
+    mediumSizeUrl = models.TextField(null=True, blank=True)
+    largeSizeUrl = models.TextField(null=True, blank=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=["product", "imageid"],
+                name="unique_product_image"
+            )
+        ]
 
 class ProductLocationAddress(models.Model):
     product = models.ForeignKey(Product, on_delete=models.CASCADE, related_name="location_addresses")
@@ -104,22 +121,6 @@ class ProductLocationAddress(models.Model):
                 name="unique_product_location"
             )
         ]
-
-
-# Will need to check this. The demo JSON for the "images" is empty. Will they be URLs? 
-#
-# class ProductImage(models.Model):
-#     product = models.ForeignKey(Product,on_delete=models.CASCADE,related_name="images")
-#     item_url = models.URLField()
-#     thumbnail_url = models.URLField()
-#     medium_size_url = models.URLField()
-#     large_size_url = models.URLField()
-
-# Languages and Tags? Separate Tables?
-
-
-
-
 
 
 

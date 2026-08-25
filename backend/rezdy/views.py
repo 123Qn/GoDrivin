@@ -1,5 +1,5 @@
 from django.shortcuts import render
-from .models import Product, ProductPriceOption, ProductBookingField, ProductLocationAddress, Booking, User
+from .models import Product, ProductPriceOption, ProductBookingField, ProductImage, ProductLocationAddress, Booking, User
 
 # Create your views here.
 import os
@@ -47,21 +47,29 @@ def rezdy_test(request):
 
     results = []
 
-    for product in data.get("products", []):
-        product_lat = product.get("latitude")
-        product_lng = product.get("longitude")
+    
+    # from database
+    products = Product.objects.exclude(
+        latitude__isnull=True
+    ).exclude(
+        longitude__isnull=True
+    )
 
-        if product_lat is None or product_lng is None:
-            continue  # skip products with no Latitude/Longitude data
+    for product in products:
+        product_lat = float(product.latitude)
+        product_lng = float(product.longitude)
 
         distance = round(
             haversine(tempLat, tempLng, product_lat, product_lng), 2
         )
 
         if distance <= 25: # We will change this later for a adjustable distance based on traffic.
+            image = product.booking_images.first()
+
             results.append({
-                "name": product.get("name"),
-                "productCode": product.get("productCode"),
+                "name": product.name,
+                "productCode": product.productCode,
+                "itemUrl": image.itemUrl if image else None,
                 "Latitude": product_lat,
                 "longitude": product_lng,
                 "distance_km": distance
@@ -170,6 +178,20 @@ def JSONoutputIntoDatabase(productsJSON):
             )
         
 
+        # ProductImage table ----------------------------------------------------
+   
+        for image_data in productJSON.get("images", []):
+            ProductImage.objects.update_or_create(
+                product=product,
+                imageid=image_data["id"],
+
+                defaults={
+                    "itemUrl": image_data.get("itemUrl"),
+                    "thumbnailUrl": image_data.get("thumbnailUrl"),
+                    "mediumSizeUrl": image_data.get("mediumSizeUrl"),
+                    "largeSizeUrl": image_data.get("largeSizeUrl")
+                }
+            )
 
         # ProductLocationAddress table  ----------------------------------------------------
 
