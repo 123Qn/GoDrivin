@@ -69,6 +69,7 @@ def rezdy_test(request):
             results.append({
                 "name": product.name,
                 "productCode": product.productCode,
+                "shortDescription": product.shortDescription,
                 "itemUrl": image.itemUrl if image else None,
                 "Latitude": product_lat,
                 "longitude": product_lng,
