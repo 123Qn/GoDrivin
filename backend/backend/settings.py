@@ -25,7 +25,7 @@ SECRET_KEY = 'REMOVED'
 # SECURITY WARNING: don't run with debug turned on in production!
 DEBUG = True
 
-ALLOWED_HOSTS = []
+ALLOWED_HOSTS = ['*']
 
 
 # Application definition
@@ -33,10 +33,12 @@ ALLOWED_HOSTS = []
 INSTALLED_APPS = [
     'django.contrib.admin',
     'django.contrib.auth',
+    'django.contrib.sites',
     'django.contrib.contenttypes',
     'django.contrib.sessions',
     'django.contrib.messages',
     'django.contrib.staticfiles',
+    'corsheaders',
     'rest_framework',
     'rest_framework.authtoken',
     'dj_rest_auth',
@@ -52,6 +54,7 @@ INSTALLED_APPS = [
 #Please run python -m pip install djangorestframework for REST API.
 
 MIDDLEWARE = [
+    'corsheaders.middleware.CorsMiddleware',
     'django.middleware.security.SecurityMiddleware',
     'django.contrib.sessions.middleware.SessionMiddleware',
     'django.middleware.common.CommonMiddleware',
@@ -148,11 +151,15 @@ AUTHENTICATION_BACKENDS = [
     'django.contrib.auth.backends.ModelBackend',
     'allauth.account.auth_backends.AuthenticationBackend',
 ]
-
+# CORS Configuration
+CORS_ALLOW_ALL_ORIGINS = True
 # Social Account Providers Managed through Provider's Cloud Service.
 # Google Cloud Platform: https://console.cloud.google.com/welcome?project=godriving-booking-app&supportedpurview=project
 # Facebook Cloud Platform: N/A 
 
+ACCOUNT_EMAIL_VERIFICATION = 'none'
+ACCOUNT_AUTHENTICATION_METHOD = 'username_email'
+ACCOUNT_EMAIL_REQUIRED = False
 SOCIALACCOUNT_PROVIDERS = {
     'google': {
         'APP': {
@@ -162,3 +169,5 @@ SOCIALACCOUNT_PROVIDERS = {
         },
     },
 }
+#Pop-up Cross-Origin
+SECURE_CROSS_ORIGIN_OPENER_POLICY = None
