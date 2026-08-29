@@ -77,7 +77,7 @@ export default function LoginScreen() {
       const googleToken = access_token || id_token;
       if (googleToken) sendTokenToDjango(googleToken);
     } else if (webResponse?.type === 'error') {
-      console.error('[DEBUG Web] OAuth Error:', webResponse.error);
+      console.error('Google OAuth Error:', webResponse.error);
     }
   }, [webResponse]);
 
@@ -86,7 +86,6 @@ export default function LoginScreen() {
   // ==========================================
   const sendTokenToDjango = async (googleToken: string) => {
     try {
-      console.log('[DEBUG] Sending token to Django API:', DJANGO_API_URL);
       const apiResponse = await fetch(DJANGO_API_URL, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -117,7 +116,7 @@ export default function LoginScreen() {
   const handleNativeLogin = async () => {
     if (!GoogleSignin) {
       console.error(
-        '[DEBUG Native] GoogleSignin module is unavailable - native module is not linked correctly. Rebuild the app.'
+        'GoogleSignin module is unavailable - native module is not linked correctly. Rebuild the app.'
       );
       Alert.alert(
         'Configuration Error',
@@ -129,27 +128,24 @@ export default function LoginScreen() {
     try {
       await GoogleSignin.hasPlayServices();
 
-      const userInfo = await GoogleSignin.signIn();
+      await GoogleSignin.signIn();
 
-      // Log the response to verify the correct location of idToken.
-      // The response shape may differ between library versions:
-      // v13+ may nest it under `data`, while older versions may return it at the root.
-      console.log('[DEBUG Native] userInfo:', JSON.stringify(userInfo, null, 2));
+      // The Django backend (_fetch_user_info) calls Google's REST userinfo
+      // endpoint, which requires a real OAuth access_token - it cannot accept
+      // an idToken (JWT). Fetch the access_token via getTokens() so it matches
+      // what the (working) web flow already sends.
+      const tokens = await GoogleSignin.getTokens();
+      const accessToken = tokens?.accessToken;
 
-      const idToken =
-        (userInfo as any)?.idToken ??
-        (userInfo as any)?.data?.idToken;
-
-      if (!idToken) {
-        console.error('[DEBUG Native] idToken not found in response:', userInfo);
+      if (!accessToken) {
+        console.error('Access token not found in response:', tokens);
         Alert.alert('Login Error', 'Cannot retrieve token from Google');
         return;
       }
 
-      await sendTokenToDjango(idToken);
+      await sendTokenToDjango(accessToken);
     } catch (error: any) {
       if (error?.code === statusCodes.SIGN_IN_CANCELLED) {
-        console.log('[DEBUG Native] User cancelled the sign-in');
         return;
       }
 
@@ -158,7 +154,7 @@ export default function LoginScreen() {
         return;
       }
 
-      console.error('[DEBUG Native] Google Sign-In error:', error);
+      console.error('Google Sign-In error:', error);
       Alert.alert('Login Error', 'Cannot authenticate with Google');
     }
   };
@@ -167,8 +163,6 @@ export default function LoginScreen() {
   // HANDLE LOGIN BUTTON PRESS
   // ==========================================
   const handleLogin = async () => {
-    console.log(`[DEBUG] Login Click | Platform: ${Platform.OS}`);
-
     if (Platform.OS === 'web') {
       if (webRequest?.url) {
         window.location.href = webRequest.url;
