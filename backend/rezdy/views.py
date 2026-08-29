@@ -11,7 +11,7 @@ from django.http import JsonResponse
 from dj_rest_auth.registration.views import SocialLoginView
 from allauth.socialaccount.providers.google.views import GoogleOAuth2Adapter
 from allauth.socialaccount.providers.facebook.views import FacebookOAuth2Adapter
-
+from rest_framework.permissions import AllowAny
 # Used to query all suppliers within a 25km radius
 
 def rezdy_test(request):
@@ -278,11 +278,15 @@ def rezdy_createBooking(request):
 # Classes for Login Authentication Viewer. This is used to open third-party authenticators.
 # These authenticators generate a DRF auth token (by django) to create a app session for FRONTEND.
 
-class GoogleLogin(SocialLoginView): # Uses a JWT Login Method. 
+class GoogleLogin(SocialLoginView):
     adapter_class = GoogleOAuth2Adapter
+    authentication_classes = []      # off SessionAuthentication -> no CSRF
+    permission_classes = [AllowAny]  # login endpoint, no authentication required
 
-class FacebookLogin(SocialLoginView): # Unknown and has not been implemented yet.
+class FacebookLogin(SocialLoginView):
     adapter_class = FacebookOAuth2Adapter
+    authentication_classes = []
+    permission_classes = [AllowAny]
         
 # Some Future implementation needed:
 # - Login Verification via Authorization: Token. 

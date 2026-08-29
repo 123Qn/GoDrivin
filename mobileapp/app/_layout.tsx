@@ -4,7 +4,7 @@ import { ActivityIndicator, View } from 'react-native';
 import { AuthProvider, useAuth } from '../context/AuthContext';
 
 function NavigationGuard() {
-  const { userToken, isLoading } = useAuth();
+  const { userToken, isLoading, isGuest } = useAuth();
   const segments = useSegments();
   const router = useRouter();
 
@@ -12,15 +12,18 @@ function NavigationGuard() {
     if (isLoading) return;
 
     const inTabsGroup = segments[0] === '(tabs)';
+    const isAuthenticated = !!userToken || isGuest;
 
-    if (!userToken && inTabsGroup) {
-      // not logged in and trying to access a protected route -> redirect to login
+    if (!isAuthenticated && inTabsGroup) {
+      // Neither logged in nor browsing as guest, and trying to access a
+      // protected route -> redirect to login.
       router.replace('/login');
-    } else if (userToken && segments[0] === 'login') {
-      // already logged in and trying to access the login page -> redirect to main
+    } else if (isAuthenticated && segments[0] === 'login') {
+      // Already logged in OR already browsing as guest, and trying to
+      // access the login page -> redirect to main app.
       router.replace('/(tabs)');
     }
-  }, [userToken, segments, isLoading]);
+  }, [userToken, isGuest, segments, isLoading]);
 
   if (isLoading) {
     return (

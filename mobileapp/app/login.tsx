@@ -1,5 +1,6 @@
 import React, { useEffect } from 'react';
-import { StyleSheet, Text, View, TouchableOpacity, Alert, Platform } from 'react-native';
+import { StyleSheet, Text, View, TouchableOpacity, Alert, Platform, ImageBackground, Image } from 'react-native';
+import { MaterialCommunityIcons } from '@expo/vector-icons';
 import * as Google from 'expo-auth-session/providers/google';
 import * as WebBrowser from 'expo-web-browser';
 import Constants from 'expo-constants';
@@ -29,7 +30,7 @@ const getDjangoApiUrl = () => {
 const DJANGO_API_URL = getDjangoApiUrl();
 
 export default function LoginScreen() {
-  const { setToken } = useAuth();
+  const { setToken, continueAsGuest } = useAuth();
 
   // Configure GoogleSignin only when the component actually mounts on the device.
   // Do NOT configure it at the module level because Expo Router (typedRoutes)
@@ -155,7 +156,7 @@ export default function LoginScreen() {
       }
 
       console.error('Google Sign-In error:', error);
-      Alert.alert('Login Error', 'Cannot authenticate with Google');
+      Alert.alert('Login Cancelled', 'You cancelled the login process or an error occurred. Please try again.');
     }
   };
 
@@ -178,43 +179,115 @@ export default function LoginScreen() {
   const isRequestReady = Platform.OS === 'web' ? !!webRequest : true;
 
   return (
-    <View style={styles.container}>
-      <Text style={styles.title}>Welcome back</Text>
-      <TouchableOpacity
-        disabled={!isRequestReady}
-        style={[styles.googleButton, !isRequestReady && styles.disabledButton]}
-        onPress={handleLogin}
-      >
-        <Text style={styles.buttonText}>Login with Google</Text>
-      </TouchableOpacity>
-    </View>
+    <ImageBackground
+      style={styles.container}
+      source={require('../assets/images/godrivinLogin.jpg')}
+      resizeMode="cover"
+    >
+      <View style={styles.overlay} />
+
+      <View style={styles.header}>
+        <Image
+          source={require('../assets/images/godrivinLogo.jpg')}
+          style={styles.logoImage}
+          resizeMode="contain"
+        />
+      </View>
+
+      <View style={styles.topContent}>
+        <Text style={styles.tagline}>Inspirational Self-Drive Journeys</Text>
+      </View>
+
+      <View style={styles.bottomCard}>
+        <Text style={styles.thirdPartyLabel}>Login With Third-Party Account</Text>
+
+        <TouchableOpacity
+          disabled={!isRequestReady}
+          style={[styles.googleIconButton, !isRequestReady && styles.disabledButton]}
+          onPress={handleLogin}
+        >
+          <MaterialCommunityIcons name="google" size={28} color="#EA4335" />
+        </TouchableOpacity>
+
+        <TouchableOpacity style={styles.guestButton} onPress={continueAsGuest}>
+          <Text style={styles.guestButtonText}>Continue As Guest</Text>
+        </TouchableOpacity>
+      </View>
+    </ImageBackground>
   );
 }
 
 const styles = StyleSheet.create({
   container: {
     flex: 1,
+  },
+  overlay: {
+    ...StyleSheet.absoluteFillObject,
+    backgroundColor: 'rgba(0,0,0,0.15)',
+  },
+  header: {
+    paddingTop: 50,
+    alignItems: 'center',
+  },
+  topContent: {
+    flex: 1,
     justifyContent: 'center',
     alignItems: 'center',
-    backgroundColor: '#fff',
-    padding: 20,
-  },
-  title: {
-    fontSize: 22,
-    fontWeight: 'bold',
-    marginBottom: 30,
-  },
-  googleButton: {
-    backgroundColor: '#4285F4',
-    paddingVertical: 14,
     paddingHorizontal: 24,
-    borderRadius: 8,
+  },
+  logoImage: {
+    top: 150,
+    width: 130,
+    height: 130,
+  },
+  tagline: {
+    color: '#fff',
+    fontSize: 24,
+    fontWeight: 'bold',
+    textAlign: 'center',
+  },
+  bottomCard: {
+    backgroundColor: 'rgba(255,255,255,0.9)',
+    borderTopLeftRadius: 28,
+    borderTopRightRadius: 28,
+    paddingTop: 24,
+    paddingBottom: 40,
+    paddingHorizontal: 24,
+    alignItems: 'center',
+  },
+  thirdPartyLabel: {
+    fontSize: 15,
+    fontWeight: '600',
+    color: '#222',
+    marginBottom: 16,
+  },
+  googleIconButton: {
+    width: 56,
+    height: 56,
+    borderRadius: 28,
+    backgroundColor: '#fff',
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginBottom: 24,
+    shadowColor: '#000',
+    shadowOpacity: 0.15,
+    shadowRadius: 4,
+    shadowOffset: { width: 0, height: 2 },
+    elevation: 3,
   },
   disabledButton: {
-    backgroundColor: '#A4C2F4',
+    opacity: 0.5,
   },
-  buttonText: {
-    color: '#fff',
+  guestButton: {
+    backgroundColor: '#F4B400',
+    paddingVertical: 14,
+    paddingHorizontal: 40,
+    borderRadius: 24,
+    width: '100%',
+    alignItems: 'center',
+  },
+  guestButtonText: {
+    color: '#222',
     fontSize: 16,
     fontWeight: 'bold',
   },
