@@ -10,7 +10,7 @@ import { useAuth } from '../context/AuthContext';
 WebBrowser.maybeCompleteAuthSession();
 
 const WEB_CLIENT_ID = 'REMOVED';
-
+const IOS_CLIENT_ID = 'REMOVED'
 const getDjangoApiUrl = () => {
   if (Platform.OS === 'web') {
     return 'http://localhost:8000/api/auth/google/';
@@ -41,6 +41,7 @@ export default function LoginScreen() {
     if (Platform.OS !== 'web' && GoogleSignin) {
       GoogleSignin.configure({
         webClientId: WEB_CLIENT_ID,
+        iosClientId: IOS_CLIENT_ID,
       });
     }
   }, []);

@@ -11,10 +11,19 @@
     ],
     "userInterfaceStyle": "automatic",
     "newArchEnabled": true,
-    "ios": {
-      "supportsTablet": true,
-      "bundleIdentifier": "com.godrivin.app"
-    },
+"ios": {
+  "supportsTablet": true,
+  "bundleIdentifier": "com.godrivin.app",
+  "infoPlist": {
+    "CFBundleURLTypes": [
+      {
+        "CFBundleURLSchemes": [
+          "com.googleusercontent.apps.485666582239-u0fvumd7ss5hmr1qhnmu4v28uhajfhqo"
+        ]
+      }
+    ]
+  }
+},
     "android": {
       "adaptiveIcon": {
         "backgroundColor": "#E6F4FE",
