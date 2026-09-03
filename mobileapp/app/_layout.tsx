@@ -15,16 +15,12 @@ function NavigationGuard() {
     const isAuthenticated = !!userToken || isGuest;
 
     if (!isAuthenticated && inTabsGroup) {
-      // Neither logged in nor browsing as guest, and trying to access a
-      // protected route -> redirect to login.
       router.replace('/login');
     } else if (isAuthenticated && segments[0] === 'login') {
-      // Already logged in OR already browsing as guest, and trying to
-      // access the login page -> redirect to main app.
       router.replace('/(tabs)');
     }
   }, [userToken, isGuest, segments, isLoading]);
-
+  
   if (isLoading) {
     return (
       <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center' }}>

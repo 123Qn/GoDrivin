@@ -4,6 +4,7 @@ export default function HomeScreen() {
   return (
     <View style={styles.container}>
       <Text style={styles.text}>This is the MAIN content of the Home Screen</Text>
+      
     </View>
   );
 }
