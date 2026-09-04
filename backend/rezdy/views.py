@@ -1,5 +1,7 @@
 from django.shortcuts import render
 from .models import Product, ProductPriceOption, ProductBookingField, ProductImage, ProductLocationAddress, Booking, User
+from .models import ParticipatingVenue
+
 
 # Create your views here.
 import os
@@ -312,6 +314,24 @@ class FacebookLogin(SocialLoginView): # Unknown and has not been implemented yet
 # - Re-Login Scenarios to ensure same user.
 
 
+def venues(request):
+    venues = ParticipatingVenue.objects.all()
+
+    data = [
+        {
+            # "id": venue.id,
+            "name": venue.name,
+            "address": venue.address,
+            "phone": venue.phone,
+            "latitude": float(venue.latitude),
+            "longitude": float(venue.longitude),
+            "originalPrice": float(venue.originalPrice),
+            "specialPrice": float(venue.specialPrice),
+        }
+        for venue in venues
+    ]
+
+    return JsonResponse(data, safe=False)
 
 
     
