@@ -143,7 +143,12 @@ class Booking(models.Model):
     dateConfirmed = models.DateTimeField(null=True,blank=True)
     datePaid = models.DateTimeField(null=True,blank=True)
     
-
-
-
+class ParticipatingVenue(models.Model):
+    name = models.TextField(unique=True)
+    address = models.TextField()
+    phone = models.TextField()
+    latitude = models.DecimalField(max_digits=9, decimal_places=6)
+    longitude = models.DecimalField(max_digits=9, decimal_places=6)
+    originalPrice = models.DecimalField(max_digits=10, decimal_places=2)
+    specialPrice = models.DecimalField(max_digits=10, decimal_places=2)
 
