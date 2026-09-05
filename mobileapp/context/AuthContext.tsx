@@ -1,8 +1,26 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
 import { Platform } from 'react-native';
 import * as SecureStore from 'expo-secure-store';
+import Constants from 'expo-constants';
 
 const TOKEN_KEY = 'userToken';
+
+const getVerifyApiUrl = () => {
+  if (Platform.OS === 'web') {
+    return 'http://localhost:8000/auth/verify/';
+  }
+
+  const debuggerHost = Constants.expoConfig?.hostUri || Constants.manifest2?.extra?.expoGo?.debuggerHost;
+  const localhostIp = debuggerHost ? debuggerHost.split(':')[0] : null;
+
+  if (localhostIp) {
+    return `http://${localhostIp}:8000/auth/verify/`;
+  }
+
+  return 'http://10.0.2.2:8000/auth/verify/';
+};
+
+const VERIFY_API_URL = getVerifyApiUrl();
 
 type AuthContextType = {
   userToken: string | null;
@@ -28,15 +46,37 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
   const [isGuest, setIsGuest] = useState(false);
 
   useEffect(() => {
-    // Retrieve the token from localStorage on web or SecureStore on native
-    // when the app starts, so a saved session survives closing/reopening the app.
     const loadToken = async () => {
       try {
-        if (Platform.OS === 'web') {
-          const token = localStorage.getItem(TOKEN_KEY);
-          setUserToken(token);
-        } else {
-          const token = await SecureStore.getItemAsync(TOKEN_KEY);
+        const token =
+          Platform.OS === 'web'
+            ? localStorage.getItem(TOKEN_KEY)
+            : await SecureStore.getItemAsync(TOKEN_KEY);
+
+        if (!token) {
+          setUserToken(null);
+          setIsLoading(false);
+          return;
+        }
+
+        // check token validity with the server
+        try {
+          const response = await fetch(VERIFY_API_URL, {
+            method: 'GET',
+            headers: { Authorization: `Token ${token}` },
+          });
+
+          if (response.ok) {
+            setUserToken(token);
+          } else {
+            // expired or invalid token, clear it
+            await clearStoredToken();
+            setUserToken(null);
+          }
+        } catch (networkError) {
+          // could not reach server, keep the token for offline use
+          // temporarily set the token
+          console.error('Verify session network error:', networkError);
           setUserToken(token);
         }
       } catch (error) {
@@ -49,11 +89,18 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
     loadToken();
   }, []);
 
+  const clearStoredToken = async () => {
+    if (Platform.OS === 'web') {
+      localStorage.removeItem(TOKEN_KEY);
+    } else {
+      await SecureStore.deleteItemAsync(TOKEN_KEY);
+    }
+  };
+
   const setToken = (token: string | null) => {
     setUserToken(token);
 
     if (token) {
-      // A real login always clears guest mode.
       setIsGuest(false);
     }
 
@@ -66,7 +113,6 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
       return;
     }
 
-    // SecureStore is async, but we don't need to block the UI update above on it.
     if (token) {
       SecureStore.setItemAsync(TOKEN_KEY, token).catch((error) =>
         console.error('Failed to save token:', error)
@@ -78,22 +124,16 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
     }
   };
 
-  // Skip login entirely and browse the app without a real session.
   const continueAsGuest = () => {
     setUserToken(null);
     setIsGuest(true);
   };
 
-  // Call this right before any action that requires a real logged-in user
-  // (e.g. booking, checkout, profile). If the user is a guest (or has no
-  // token), it triggers onNeedsLogin (defaults to just leaving isGuest as-is
-  // so the UI can redirect to /login) instead of running the protected action.
   const requireAuth = (onAuthenticated: () => void, onNeedsLogin?: () => void) => {
     if (userToken) {
       onAuthenticated();
       return;
     }
-
     if (onNeedsLogin) {
       onNeedsLogin();
     }

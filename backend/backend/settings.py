@@ -25,9 +25,12 @@ SECRET_KEY = 'REMOVED'
 # SECURITY WARNING: don't run with debug turned on in production!
 DEBUG = True
 
-ALLOWED_HOSTS = ['*']
+ALLOWED_HOSTS = ['*'] # change to {'domain} in production
 
-
+# Security settings for production only
+#SESSION_COOKIE_SECURE = True
+#CSRF_COOKIE_SECURE = True
+#SECURE_HSTS_SECONDS = 31536000
 # Application definition
 
 INSTALLED_APPS = [
@@ -156,7 +159,7 @@ CORS_ALLOW_ALL_ORIGINS = True
 # Social Account Providers Managed through Provider's Cloud Service.
 # Google Cloud Platform: https://console.cloud.google.com/welcome?project=godriving-booking-app&supportedpurview=project
 # Facebook Cloud Platform: N/A 
-
+ACCOUNT_UNIQUE_EMAIL = True
 ACCOUNT_EMAIL_VERIFICATION = 'none'
 ACCOUNT_AUTHENTICATION_METHOD = 'username_email'
 ACCOUNT_EMAIL_REQUIRED = False

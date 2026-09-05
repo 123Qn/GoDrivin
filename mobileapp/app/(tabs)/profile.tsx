@@ -2,10 +2,32 @@ import { View, Text, StyleSheet, TouchableOpacity, Alert } from 'react-native';
 import { useAuth } from '../../context/AuthContext';
 import { GoogleSignin } from '@react-native-google-signin/google-signin';
 import { Platform } from 'react-native';
+import Constants from 'expo-constants';
+
+// get the logout API URL based on the platform and environment
+const getLogoutApiUrl = () => {
+  if (Platform.OS === 'web') {
+    return 'http://localhost:8000/auth/logout/';
+  }
+
+  const debuggerHost = Constants.expoConfig?.hostUri || Constants.manifest2?.extra?.expoGo?.debuggerHost;
+  const localhostIp = debuggerHost ? debuggerHost.split(':')[0] : null;
+
+  if (localhostIp) {
+    return `http://${localhostIp}:8000/auth/logout/`;
+  }
+
+  return 'http://10.0.2.2:8000/auth/logout/';
+};
+
+const LOGOUT_API_URL = getLogoutApiUrl();
 
 export default function ProfileScreen() {
   const { setToken, isGuest, userToken } = useAuth();
 
+//================================
+// Logout Logic
+//================================
   const handleLogout = () => {
     Alert.alert('Log Out', 'Are you sure you want to log out?', [
       { text: 'Cancel', style: 'cancel' },
@@ -13,6 +35,20 @@ export default function ProfileScreen() {
         text: 'Log Out',
         style: 'destructive',
         onPress: async () => {
+          // Revoke token server if usertoken exists 
+          if (userToken) {
+            try {
+              await fetch(LOGOUT_API_URL, {
+                method: 'POST',
+                headers: {
+                  'Content-Type': 'application/json',
+                  Authorization: `Token ${userToken}`,
+                },
+              });
+            } catch (error) {
+              console.error('Server logout error:', error);
+            }
+          }
 
           if (Platform.OS !== 'web') {
             try {
@@ -21,6 +57,7 @@ export default function ProfileScreen() {
               console.error('Google sign-out error:', error);
             }
           }
+
           setToken(null);
         },
       },
@@ -39,6 +76,7 @@ export default function ProfileScreen() {
 
       {isGuest && <Text style={styles.guestText}>You're browsing as a guest.</Text>}
     </View>
+
   );
 }
 

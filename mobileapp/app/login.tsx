@@ -8,37 +8,34 @@ import { GoogleSignin, statusCodes } from '@react-native-google-signin/google-si
 import { useAuth } from '../context/AuthContext';
 
 WebBrowser.maybeCompleteAuthSession();
-
+//I will move to .env later now just hardcoding for testing.
 const WEB_CLIENT_ID = 'REMOVED';
-const IOS_CLIENT_ID = 'REMOVED'
+const IOS_CLIENT_ID = 'REMOVED';
 const getDjangoApiUrl = () => {
   if (Platform.OS === 'web') {
-    return 'http://localhost:8000/api/auth/google/';
+    return 'http://localhost:8000/auth/google/idtoken/'; // We will used this for local when deploy change to our registered domain. 
   }
 
+  // For native, we need to get the local IP address of the machine running the Django server.
   const debuggerHost = Constants.expoConfig?.hostUri || Constants.manifest2?.extra?.expoGo?.debuggerHost;
   const localhostIp = debuggerHost ? debuggerHost.split(':')[0] : null;
-
   if (localhostIp) {
-    return `http://${localhostIp}:8000/api/auth/google/`;
+    return `http://${localhostIp}:8000/auth/google/idtoken/`;
   }
-
-  // Android Studio emulator (AVD)
-  return 'http://10.0.2.2:8000/api/auth/google/';
+  // this is Used for android studio emulator
+  return 'http://10.0.2.2:8000/auth/google/idtoken/';
 };
-
 const DJANGO_API_URL = getDjangoApiUrl();
 
+//===============================
+// Login Logic
+//===============================
 export default function LoginScreen() {
   const { setToken, continueAsGuest } = useAuth();
 
-  // Configure GoogleSignin only when the component actually mounts on the device.
-  // Do NOT configure it at the module level because Expo Router (typedRoutes)
-  // may statically import/evaluate this file in an environment where the native
-  // module is unavailable. This could cause GoogleSignin to be undefined and
-  // crash when the router loads the route tree.
   useEffect(() => {
     if (Platform.OS !== 'web' && GoogleSignin) {
+      //
       GoogleSignin.configure({
         webClientId: WEB_CLIENT_ID,
         iosClientId: IOS_CLIENT_ID,
@@ -47,7 +44,7 @@ export default function LoginScreen() {
   }, []);
 
   // ==========================================
-  // WEB FLOW: keep using expo-auth-session
+  // WEB FLOW: Using expo-auth-session
   // ==========================================
   const webRedirectUri = Platform.OS === 'web' ? window.location.origin : 'http://localhost:8081';
 
@@ -60,13 +57,13 @@ export default function LoginScreen() {
   });
 
   useEffect(() => {
-    if (Platform.OS !== 'web') return;
-
+    if (Platform.OS !== 'web')
+      return;
     if (window.location.hash) {
       const params = new URLSearchParams(window.location.hash.replace('#', '?'));
-      const accessToken = params.get('access_token');
       const idToken = params.get('id_token');
-      const googleToken = accessToken || idToken;
+      const accessToken = params.get('access_token');
+      const googleToken = idToken || accessToken;
       if (googleToken) {
         window.history.replaceState({}, document.title, window.location.pathname);
         sendTokenToDjango(googleToken);
@@ -75,8 +72,9 @@ export default function LoginScreen() {
     }
 
     if (webResponse?.type === 'success') {
+      console.log('Web response authentication:', webResponse.authentication);
       const { access_token, id_token } = webResponse.authentication || {};
-      const googleToken = access_token || id_token;
+      const googleToken = id_token || access_token;
       if (googleToken) sendTokenToDjango(googleToken);
     } else if (webResponse?.type === 'error') {
       console.error('Google OAuth Error:', webResponse.error);
@@ -91,7 +89,7 @@ export default function LoginScreen() {
       const apiResponse = await fetch(DJANGO_API_URL, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ access_token: googleToken }),
+        body: JSON.stringify({ id_token: googleToken }),
       });
 
       const data = await apiResponse.json();
@@ -110,10 +108,8 @@ export default function LoginScreen() {
   };
 
   // ==========================================
-  // NATIVE FLOW (Android/iOS): use the native Google Sign-In SDK
-  // No browser flow -> no custom scheme, no redirect URI, and no PKCE.
-  // Only the package name + SHA-1 need to be correctly configured
-  // in the Android Client on Google Cloud Console.
+  // NATIVE FLOW (Android/iOS):native Google Sign-In SDK
+  // Only the package name + SHA-1 need to be correctly configured in the Android Client on Google Cloud Console.
   // ==========================================
   const handleNativeLogin = async () => {
     if (!GoogleSignin) {
@@ -132,27 +128,24 @@ export default function LoginScreen() {
 
       await GoogleSignin.signIn();
 
-      // The Django backend (_fetch_user_info) calls Google's REST userinfo
-      // endpoint, which requires a real OAuth access_token - it cannot accept
-      // an idToken (JWT). Fetch the access_token via getTokens() so it matches
-      // what the (working) web flow already sends.
+      // Django backend verifies the idToken (JWT) directly using Google's
       const tokens = await GoogleSignin.getTokens();
-      const accessToken = tokens?.accessToken;
+      const idToken = tokens?.idToken;
 
-      if (!accessToken) {
-        console.error('Access token not found in response:', tokens);
+      if (!idToken) {
+        console.error('ID token not found in response:', tokens);
         Alert.alert('Login Error', 'Cannot retrieve token from Google');
         return;
       }
-
-      await sendTokenToDjango(accessToken);
+      // Send the ID token to Django backend for verification and session creation
+      await sendTokenToDjango(idToken);
     } catch (error: any) {
       if (error?.code === statusCodes.SIGN_IN_CANCELLED) {
         return;
       }
 
       if (error?.code === statusCodes.PLAY_SERVICES_NOT_AVAILABLE) {
-        Alert.alert('Login Error', 'Device/emulator is missing Google Play Services');
+        Alert.alert('Login Error', 'Device is missing Google Play Services');
         return;
       }
 
