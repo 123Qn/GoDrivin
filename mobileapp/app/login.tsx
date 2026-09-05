@@ -1,4 +1,4 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useState } from 'react';
 import { StyleSheet, Text, View, TouchableOpacity, Alert, Platform, ImageBackground, Image } from 'react-native';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import * as Google from 'expo-auth-session/providers/google';
@@ -11,18 +11,32 @@ WebBrowser.maybeCompleteAuthSession();
 //I will move to .env later now just hardcoding for testing.
 const WEB_CLIENT_ID = 'REMOVED';
 const IOS_CLIENT_ID = 'REMOVED';
+
 const getDjangoApiUrl = () => {
   if (Platform.OS === 'web') {
-    return 'http://localhost:8000/auth/google/idtoken/'; // We will used this for local when deploy change to our registered domain. 
+    return 'http://localhost:8000/auth/google/idtoken/'; // We will used this for local when deploy change to our registered domain.
   }
 
-  // For native, we need to get the local IP address of the machine running the Django server.
-  const debuggerHost = Constants.expoConfig?.hostUri || Constants.manifest2?.extra?.expoGo?.debuggerHost;
+  // Try to get the Metro/dev-server host so both platforms can reach
+  // the Django server running on the same machine as the bundler.
+  const debuggerHost =
+    Constants.expoConfig?.hostUri ||
+    Constants.expoGoConfig?.debuggerHost ||
+    Constants.manifest2?.extra?.expoGo?.debuggerHost;
+
   const localhostIp = debuggerHost ? debuggerHost.split(':')[0] : null;
+
   if (localhostIp) {
     return `http://${localhostIp}:8000/auth/google/idtoken/`;
   }
-  // this is Used for android studio emulator
+
+  // Fallback when hostUri isn't available.
+  if (Platform.OS === 'ios') {
+    // iOS Simulator shares the Mac's network directly.
+    return 'http://localhost:8000/auth/google/idtoken/';
+  }
+
+  // Android emulator fallback (10.0.2.2 maps to the host machine's localhost).
   return 'http://10.0.2.2:8000/auth/google/idtoken/';
 };
 const DJANGO_API_URL = getDjangoApiUrl();
@@ -32,10 +46,17 @@ const DJANGO_API_URL = getDjangoApiUrl();
 //===============================
 export default function LoginScreen() {
   const { setToken, continueAsGuest } = useAuth();
+  const [isSigningIn, setIsSigningIn] = useState(false);
+
+  // Helper to only toggle the white overlay on iOS
+  const stopIosOverlay = () => {
+    if (Platform.OS === 'ios') {
+      setIsSigningIn(false);
+    }
+  };
 
   useEffect(() => {
     if (Platform.OS !== 'web' && GoogleSignin) {
-      //
       GoogleSignin.configure({
         webClientId: WEB_CLIENT_ID,
         iosClientId: IOS_CLIENT_ID,
@@ -86,6 +107,8 @@ export default function LoginScreen() {
   // ==========================================
   const sendTokenToDjango = async (googleToken: string) => {
     try {
+      console.log('>>> Sending token to:', DJANGO_API_URL);
+
       const apiResponse = await fetch(DJANGO_API_URL, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -98,17 +121,21 @@ export default function LoginScreen() {
         const sessionToken = data.key || data.access_token;
         setToken(sessionToken);
       } else {
-        Alert.alert('Failed', 'Authentication with server failed');
+        Alert.alert('Failed', 'Authentication with server failed', [
+          { text: 'OK', onPress: stopIosOverlay },
+        ]);
         console.error('Django Error Response:', data);
       }
     } catch (error) {
-      Alert.alert('Connection Error', 'Cannot connect to Django server');
+      Alert.alert('Connection Error', 'Cannot connect to Django server', [
+        { text: 'OK', onPress: stopIosOverlay },
+      ]);
       console.error('Connection Error:', error);
     }
   };
 
   // ==========================================
-  // NATIVE FLOW (Android/iOS):native Google Sign-In SDK
+  // NATIVE FLOW (Android/iOS): native Google Sign-In SDK
   // Only the package name + SHA-1 need to be correctly configured in the Android Client on Google Cloud Console.
   // ==========================================
   const handleNativeLogin = async () => {
@@ -118,9 +145,18 @@ export default function LoginScreen() {
       );
       Alert.alert(
         'Configuration Error',
-        'App is not built correctly with Google Sign-In. Please rebuild (npx expo run:android).'
+        'App is not built correctly with Google Sign-In. Please rebuild (npx expo run:android).',
+        [{ text: 'OK', onPress: stopIosOverlay }]
       );
       return;
+    }
+
+    // On iOS, show a white overlay behind the system sheet so Apple's
+    // translucent Google Sign-In popup stands out clearly against it,
+    // instead of blending with our dark background image. The overlay
+    // stays up until the user dismisses any resulting alert.
+    if (Platform.OS === 'ios') {
+      setIsSigningIn(true);
     }
 
     try {
@@ -134,23 +170,38 @@ export default function LoginScreen() {
 
       if (!idToken) {
         console.error('ID token not found in response:', tokens);
-        Alert.alert('Login Error', 'Cannot retrieve token from Google');
+        Alert.alert('Login Error', 'Cannot retrieve token from Google', [
+          { text: 'OK', onPress: stopIosOverlay },
+        ]);
         return;
       }
       // Send the ID token to Django backend for verification and session creation
       await sendTokenToDjango(idToken);
+      // Success path: no alert shown, so clear the overlay immediately
+      stopIosOverlay();
     } catch (error: any) {
       if (error?.code === statusCodes.SIGN_IN_CANCELLED) {
+        Alert.alert(
+          'Sign-In Cancelled',
+          'You cancelled the Google Sign-In process.',
+          [{ text: 'OK', onPress: stopIosOverlay }]
+        );
         return;
       }
 
       if (error?.code === statusCodes.PLAY_SERVICES_NOT_AVAILABLE) {
-        Alert.alert('Login Error', 'Device is missing Google Play Services');
+        Alert.alert('Login Error', 'Device is missing Google Play Services', [
+          { text: 'OK', onPress: stopIosOverlay },
+        ]);
         return;
       }
 
       console.error('Google Sign-In error:', error);
-      Alert.alert('Login Cancelled', 'You cancelled the login process or an error occurred. Please try again.');
+      Alert.alert(
+        'Login Cancelled',
+        'You cancelled the login process or an error occurred. Please try again.',
+        [{ text: 'OK', onPress: stopIosOverlay }]
+      );
     }
   };
 
@@ -179,6 +230,14 @@ export default function LoginScreen() {
       resizeMode="cover"
     >
       <View style={styles.overlay} />
+
+      {/* White overlay shown only on iOS while the Google Sign-In flow is
+          active (including any resulting alert), so Apple's translucent
+          popup contrasts against a light background instead of our dark
+          hero image. */}
+      {Platform.OS === 'ios' && isSigningIn && (
+        <View style={styles.signInOverlay} pointerEvents="none" />
+      )}
 
       <View style={styles.header}>
         <Image
@@ -218,6 +277,11 @@ const styles = StyleSheet.create({
   overlay: {
     ...StyleSheet.absoluteFillObject,
     backgroundColor: 'rgba(0,0,0,0.15)',
+  },
+  signInOverlay: {
+    ...StyleSheet.absoluteFillObject,
+    backgroundColor: 'rgba(255,255,255,0.92)',
+    zIndex: 10,
   },
   header: {
     paddingTop: 50,
