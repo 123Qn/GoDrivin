@@ -1,50 +1,33 @@
-# Welcome to your Expo app 👋
-
-This is an [Expo](https://expo.dev) project created with [`create-expo-app`](https://www.npmjs.com/package/create-expo-app).
 
 ## Get started
-
+## Please Note: Just test on Android/IOS dont select WEB otherwise it may broken cause web UI is it set properly
 1. Install dependencies
 
-   ```bash
-   npm install
-   ```
-
-2. Start the app
-
-   ```bash
-   npx expo start
-   ```
-
-In the output, you'll find options to open the app in a
-
-- [development build](https://docs.expo.dev/develop/development-builds/introduction/)
-- [Android emulator](https://docs.expo.dev/workflow/android-studio-emulator/)
-- [iOS simulator](https://docs.expo.dev/workflow/ios-simulator/)
-- [Expo Go](https://expo.dev/go), a limited sandbox for trying out app development with Expo
-
-You can start developing by editing the files inside the **app** directory. This project uses [file-based routing](https://docs.expo.dev/router/introduction).
-
-## Get a fresh project
-
-When you're ready, run:
-
 ```bash
-npm run reset-project
+   npm install
 ```
 
-This command will move the starter code to the **app-example** directory and create a blank **app** directory where you can start developing.
+2. Start the Django backend (in a separate terminal, from the `backend/` folder)
 
-## Learn more
+```bash
+   python manage.py runserver 0.0.0.0:8000
+```
 
-To learn more about developing your project with Expo, look at the following resources:
+   ⚠️ Always use `0.0.0.0:8000`, not the default `runserver` (which only listens on `127.0.0.1`) — otherwise the mobile app can't reach it from a real device.
 
-- [Expo documentation](https://docs.expo.dev/): Learn fundamentals, or go into advanced topics with our [guides](https://docs.expo.dev/guides).
-- [Learn Expo tutorial](https://docs.expo.dev/tutorial/introduction/): Follow a step-by-step tutorial where you'll create a project that runs on Android, iOS, and the web.
+3. Start the app
 
-## Join the community
+```bash
+   npm run android   # for Android (physical device or emulator)
+   npm run ios       # for iOS
+```
 
-Join our community of developers creating universal apps.
+   ⚠️ Always use these `npm run` commands, not `npx expo run:android` directly — they automatically detect your machine's local IP and write it to `.env` before building (see below).
 
-- [Expo on GitHub](https://github.com/expo/expo): View our open source platform and contribute.
-- [Discord community](https://chat.expo.dev): Chat with Expo users and ask questions.
+## API URL & local IP (`.env`)
+
+This project calls a local Django backend during development. Since `localhost`/`10.0.2.2` only work for simulators/emulators (not real devices), we auto-detect your machine's LAN IP and write it to `.env` as `EXPO_PUBLIC_API_URL` every time you run `npm run android`, `npm run ios`, or `npm start`.
+
+You don't need to edit `.env` by hand — `scripts/detect-ip.js` runs automatically (via `pre*` npm hooks) and picks your real Wi-Fi/Ethernet IP, skipping virtual adapters (VMware, VirtualBox, etc.).
+
+If detection picks the wrong IP (e.g. multiple network adapters), edit the `preferredNames`/`excludedKeywords` lists in `scripts/detect-ip.js`, or just set `EXPO_PUBLIC_API_URL` manually in `.env`:
