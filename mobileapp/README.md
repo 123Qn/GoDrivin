@@ -24,8 +24,18 @@
 
    ⚠️ Always use these `npm run` commands, not `npx expo run:android` directly — they automatically detect your machine's local IP and write it to `.env` before building (see below).
 
-## API URL & local IP (`.env`)
 
+
+## SHA-1 key we will use difference key for each dev now share key will use later
+cd android
+./gradlew signingReport
+
+And open google credential add new android
+--package name: com.godrivin.app
+--sha-1: new key from above
+
+
+## API URL & local IP (`.env`)
 This project calls a local Django backend during development. Since `localhost`/`10.0.2.2` only work for simulators/emulators (not real devices), we auto-detect your machine's LAN IP and write it to `.env` as `EXPO_PUBLIC_API_URL` every time you run `npm run android`, `npm run ios`, or `npm start`.
 
 You don't need to edit `.env` by hand — `scripts/detect-ip.js` runs automatically (via `pre*` npm hooks) and picks your real Wi-Fi/Ethernet IP, skipping virtual adapters (VMware, VirtualBox, etc.).
