@@ -36,6 +36,7 @@ export default function LoginScreen() {
   const { setToken, continueAsGuest } = useAuth();
   const [isSigningIn, setIsSigningIn] = useState(false);
 
+  // overlay for iOS to prevent user interaction during sign-in
   const stopIosOverlay = () => {
     if (Platform.OS === 'ios') {
       setIsSigningIn(false);
@@ -116,6 +117,7 @@ export default function LoginScreen() {
   // NATIVE FLOW (Android/iOS): native Google Sign-In SDK
   // ==========================================
   const handleNativeLogin = async () => {
+
     if (!GoogleSignin) {
       console.error(
         'GoogleSignin module is unavailable - native module is not linked correctly. Rebuild the app.'
@@ -127,11 +129,11 @@ export default function LoginScreen() {
       );
       return;
     }
-
+    // Show overlay for iOS to prevent user interaction during sign-in
     if (Platform.OS === 'ios') {
       setIsSigningIn(true);
     }
-
+    // sign in with Google and retrieve the ID token
     try {
       await GoogleSignin.hasPlayServices();
 
@@ -147,7 +149,9 @@ export default function LoginScreen() {
         ]);
         return;
       }
+
       await sendTokenToDjango(idToken);
+      // Hide overlay after sign-in process is complete
       stopIosOverlay();
     } catch (error: any) {
       if (error?.code === statusCodes.SIGN_IN_CANCELLED) {
@@ -174,7 +178,7 @@ export default function LoginScreen() {
       );
     }
   };
-
+  // web and native login handler
   const handleLogin = async () => {
     if (Platform.OS === 'web') {
       if (webRequest?.url) {
@@ -187,7 +191,7 @@ export default function LoginScreen() {
 
     await handleNativeLogin();
   };
-
+  // check if the web request is ready (only relevant for web platform)
   const isRequestReady = Platform.OS === 'web' ? !!webRequest : true;
 
   return (
@@ -198,6 +202,7 @@ export default function LoginScreen() {
     >
       <View className="absolute inset-0 bg-black/15" />
 
+      {/* overlay for iOS to prevent user interaction during sign-in */}
       {Platform.OS === 'ios' && isSigningIn && (
         <View className="absolute inset-0 bg-white/90 z-10" pointerEvents="none" />
       )}
@@ -229,9 +234,8 @@ export default function LoginScreen() {
 
         <TouchableOpacity
           disabled={!isRequestReady}
-          className={`w-14 h-14 rounded-full bg-white justify-center items-center mb-6 shadow-md ${
-            !isRequestReady ? 'opacity-50' : ''
-          }`}
+          className={`w-14 h-14 rounded-full bg-white justify-center items-center mb-6 shadow-md ${!isRequestReady ? 'opacity-50' : ''
+            }`}
           onPress={handleLogin}
         >
           <MaterialCommunityIcons name="google" size={28} color="#EA4335" />
