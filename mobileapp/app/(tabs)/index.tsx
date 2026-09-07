@@ -16,7 +16,7 @@ export default function HomeScreen() {
   }
 
   return (
-    <View className="flex-1 bg-[#f5f5f5]">
+    <View className="flex-1">
       <ImageBackground
         source={require('@/assets/images/hero.png')}
         className="h-[220px] justify-center items-center"

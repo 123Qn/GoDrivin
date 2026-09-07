@@ -11,6 +11,7 @@ export default function TabLayout() {
         headerTitleAlign: 'center',
         tabBarStyle: { height: 60, paddingBottom: 8 },
         tabBarActiveTintColor: '#007AFF',
+        sceneStyle: { backgroundColor: '#F7F7F7' },
       }}
     >
       <Tabs.Screen

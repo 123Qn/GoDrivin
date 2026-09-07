@@ -3,6 +3,7 @@ import { View, Text, TouchableOpacity, Alert, Platform, ImageBackground, Image }
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import * as Google from 'expo-auth-session/providers/google';
 import * as WebBrowser from 'expo-web-browser';
+import { useRouter } from 'expo-router';
 import { GoogleSignin, statusCodes } from '@react-native-google-signin/google-signin';
 import { useAuth } from '../context/AuthContext';
 
@@ -21,7 +22,6 @@ const getDjangoApiUrl = () => {
     return `${apiBase}/auth/google/idtoken/`;
   }
 
-  // Fallback when detect-ip.js hasn't run or .env is missing
   if (Platform.OS === 'ios') {
     return 'http://localhost:8000/auth/google/idtoken/';
   }
@@ -33,10 +33,10 @@ const DJANGO_API_URL = getDjangoApiUrl();
 // Login Logic
 //===============================
 export default function LoginScreen() {
-  const { setToken, continueAsGuest } = useAuth();
+  const { setToken, setUserInfo, continueAsGuest } = useAuth();
+  const router = useRouter();
   const [isSigningIn, setIsSigningIn] = useState(false);
 
-  // overlay for iOS to prevent user interaction during sign-in
   const stopIosOverlay = () => {
     if (Platform.OS === 'ios') {
       setIsSigningIn(false);
@@ -117,7 +117,6 @@ export default function LoginScreen() {
   // NATIVE FLOW (Android/iOS): native Google Sign-In SDK
   // ==========================================
   const handleNativeLogin = async () => {
-
     if (!GoogleSignin) {
       console.error(
         'GoogleSignin module is unavailable - native module is not linked correctly. Rebuild the app.'
@@ -129,15 +128,19 @@ export default function LoginScreen() {
       );
       return;
     }
-    // Show overlay for iOS to prevent user interaction during sign-in
+
     if (Platform.OS === 'ios') {
       setIsSigningIn(true);
     }
-    // sign in with Google and retrieve the ID token
+
     try {
       await GoogleSignin.hasPlayServices();
 
-      await GoogleSignin.signIn();
+      // capture the actual return value from signIn()
+      const signInResult = await GoogleSignin.signIn();
+      // return user 
+      const googleUser =
+        (signInResult as any)?.data?.user ?? (signInResult as any)?.user ?? null;
 
       const tokens = await GoogleSignin.getTokens();
       const idToken = tokens?.idToken;
@@ -151,7 +154,15 @@ export default function LoginScreen() {
       }
 
       await sendTokenToDjango(idToken);
-      // Hide overlay after sign-in process is complete
+
+      if (googleUser) {
+        setUserInfo({
+          name: googleUser.name ?? null,
+          email: googleUser.email ?? null,
+          photo: googleUser.photo ?? null,
+        });
+      }
+
       stopIosOverlay();
     } catch (error: any) {
       if (error?.code === statusCodes.SIGN_IN_CANCELLED) {
@@ -170,15 +181,14 @@ export default function LoginScreen() {
         return;
       }
 
-      console.error('Google Sign-In error:', error);
       Alert.alert(
-        'Login Cancelled',
-        'You cancelled the login process or an error occurred. Please try again.',
+        'Login Error',
+        'There was an error during login. Please try again.',
         [{ text: 'OK', onPress: stopIosOverlay }]
       );
     }
   };
-  // web and native login handler
+
   const handleLogin = async () => {
     if (Platform.OS === 'web') {
       if (webRequest?.url) {
@@ -191,7 +201,13 @@ export default function LoginScreen() {
 
     await handleNativeLogin();
   };
-  // check if the web request is ready (only relevant for web platform)
+
+  // Continue as guest: set guest state, then explicitly navigate to tabs
+  const handleContinueAsGuest = () => {
+    continueAsGuest();
+    router.replace('/(tabs)');
+  };
+
   const isRequestReady = Platform.OS === 'web' ? !!webRequest : true;
 
   return (
@@ -202,7 +218,6 @@ export default function LoginScreen() {
     >
       <View className="absolute inset-0 bg-black/15" />
 
-      {/* overlay for iOS to prevent user interaction during sign-in */}
       {Platform.OS === 'ios' && isSigningIn && (
         <View className="absolute inset-0 bg-white/90 z-10" pointerEvents="none" />
       )}
@@ -243,7 +258,7 @@ export default function LoginScreen() {
 
         <TouchableOpacity
           className="bg-[#F4B400] py-3.5 px-10 rounded-3xl w-full items-center"
-          onPress={continueAsGuest}
+          onPress={handleContinueAsGuest}
         >
           <Text
             className="font-gothic-bold text-gray-800 text-base"
