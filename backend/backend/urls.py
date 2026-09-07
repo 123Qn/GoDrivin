@@ -17,6 +17,8 @@ Including another URLconf
 from django.contrib import admin
 from django.urls import path
 from rezdy.views import GoogleIdTokenLoginView, LogoutView, VerifySessionView, rezdy_test, rezdy_Booking, rezdy_createBooking, GoogleLogin, FacebookLogin #From rezdy app.
+from rezdy.views import venues
+
 
 urlpatterns = [
     path('admin/', admin.site.urls),
@@ -28,4 +30,5 @@ urlpatterns = [
     path("auth/google/idtoken/", GoogleIdTokenLoginView.as_view(), name="google_idtoken_login"),
     path("auth/logout/", LogoutView.as_view(), name="logout"),
     path("auth/verify/", VerifySessionView.as_view(), name="verify_session"),
+    path("api/venues/", venues),
 ]
