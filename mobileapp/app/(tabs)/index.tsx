@@ -1,4 +1,4 @@
-import { View, Text, StyleSheet, TouchableOpacity, ImageBackground, ActivityIndicator } from 'react-native';
+import { View, Text, TouchableOpacity, ImageBackground, ActivityIndicator } from 'react-native';
 import { useFonts } from 'expo-font';
 
 export default function HomeScreen() {
@@ -9,86 +9,47 @@ export default function HomeScreen() {
 
   if (!fontsLoaded) {
     return (
-      <View style={styles.loadingContainer}>
+      <View className="flex-1 justify-center items-center">
         <ActivityIndicator size="large" color="#13456D" />
       </View>
     );
   }
 
   return (
-    <View style={styles.container}>
+    <View className="flex-1 bg-[#f5f5f5]">
       <ImageBackground
         source={require('@/assets/images/hero.png')}
-        style={styles.hero}
+        className="h-[220px] justify-center items-center"
         resizeMode="cover"
       >
-        <View style={styles.overlay} />
+        <View className="absolute inset-0 bg-black/25" />
 
-        <View style={styles.heroContent}>
-          <Text style={styles.heroTitle}>Inspirational Self-Drive Journeys</Text>
+        <View className="items-center px-6">
+          <Text
+            className="font-gothic-bold text-white text-[22px] text-center mb-4"
+            style={{ lineHeight: 30 }}
+          >
+            Inspirational Self-Drive Journeys
+          </Text>
 
-          <TouchableOpacity style={styles.ctaButton} onPress={() => {}}>
-            <Text style={styles.ctaButtonText}>START YOUR ROAD TRIP ADVENTURE</Text>
+          <TouchableOpacity
+            className="bg-[#F4B400] py-3 px-6 rounded-[20px]"
+            onPress={() => {}}
+          >
+            <Text
+              className="font-gothic-bold text-[#222] text-[13px] tracking-[0.5px]"
+            >
+              START YOUR ROAD TRIP ADVENTURE
+            </Text>
           </TouchableOpacity>
         </View>
       </ImageBackground>
 
-      <View style={styles.body}>
-        <Text style={styles.text}>This is the MAIN content of the Home Screen</Text>
+      <View className="flex-1 justify-center items-center">
+        <Text className="font-gothic text-lg" >
+          This is the MAIN content of the Home Screen
+        </Text>
       </View>
     </View>
   );
 }
-
-const styles = StyleSheet.create({
-  loadingContainer: {
-    flex: 1,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  container: {
-    flex: 1,
-    backgroundColor: '#f5f5f5',
-  },
-  hero: {
-    height: 220,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  overlay: {
-    ...StyleSheet.absoluteFillObject,
-    backgroundColor: 'rgba(0,0,0,0.25)',
-  },
-  heroContent: {
-    alignItems: 'center',
-    paddingHorizontal: 24,
-  },
-  heroTitle: {
-    fontFamily: 'CenturyGothic-Bold',
-    color: '#fff',
-    fontSize: 22,
-    textAlign: 'center',
-    marginBottom: 16,
-  },
-  ctaButton: {
-    backgroundColor: '#F4B400',
-    paddingVertical: 12,
-    paddingHorizontal: 24,
-    borderRadius: 20,
-  },
-  ctaButtonText: {
-    fontFamily: 'CenturyGothic-Bold',
-    color: '#222',
-    fontSize: 13,
-    letterSpacing: 0.5,
-  },
-  body: {
-    flex: 1,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  text: {
-    fontFamily: 'CenturyGothic',
-    fontSize: 18,
-  },
-});

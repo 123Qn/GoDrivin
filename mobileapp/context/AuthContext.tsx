@@ -17,7 +17,7 @@ const getVerifyApiUrl = () => {
     return `http://${localhostIp}:8000/auth/verify/`;
   }
 
-  return 'http://10.0.2.2:8000/auth/verify/';
+  return 'http://192.168.0.254:8000/auth/verify/';// this is my local phone change to your local ip  or http://
 };
 
 const VERIFY_API_URL = getVerifyApiUrl();

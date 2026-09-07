@@ -1,7 +1,9 @@
+import '../global.css';
 import { useEffect } from 'react';
 import { Stack, useRouter, useSegments } from 'expo-router';
-import { ActivityIndicator, View } from 'react-native';
+import { ActivityIndicator, Platform, View } from 'react-native';
 import { AuthProvider, useAuth } from '../context/AuthContext';
+import { GoogleSignin } from '@react-native-google-signin/google-signin';
 
 function NavigationGuard() {
   const { userToken, isLoading, isGuest } = useAuth();
@@ -36,7 +38,16 @@ function NavigationGuard() {
     </Stack>
   );
 }
+const WEB_CLIENT_ID = 'REMOVED';
+const IOS_CLIENT_ID = 'REMOVED';
 
+// Configure Google Sign-In for both web and native platforms
+if (Platform.OS !== 'web' && GoogleSignin) {
+  GoogleSignin.configure({
+    webClientId: WEB_CLIENT_ID,
+    iosClientId: IOS_CLIENT_ID,
+  });
+}
 export default function RootLayout() {
   return (
     <AuthProvider>

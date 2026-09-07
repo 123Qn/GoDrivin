@@ -1,42 +1,30 @@
 import React, { useEffect, useState } from 'react';
-import { StyleSheet, Text, View, TouchableOpacity, Alert, Platform, ImageBackground, Image } from 'react-native';
+import { View, Text, TouchableOpacity, Alert, Platform, ImageBackground, Image } from 'react-native';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import * as Google from 'expo-auth-session/providers/google';
 import * as WebBrowser from 'expo-web-browser';
-import Constants from 'expo-constants';
 import { GoogleSignin, statusCodes } from '@react-native-google-signin/google-signin';
 import { useAuth } from '../context/AuthContext';
 
 WebBrowser.maybeCompleteAuthSession();
-//I will move to .env later now just hardcoding for testing.
+
 const WEB_CLIENT_ID = 'REMOVED';
 const IOS_CLIENT_ID = 'REMOVED';
 
 const getDjangoApiUrl = () => {
   if (Platform.OS === 'web') {
-    return 'http://localhost:8000/auth/google/idtoken/'; // We will used this for local when deploy change to our registered domain.
-  }
-
-  // Try to get the Metro/dev-server host so both platforms can reach
-  // the Django server running on the same machine as the bundler.
-  const debuggerHost =
-    Constants.expoConfig?.hostUri ||
-    Constants.expoGoConfig?.debuggerHost ||
-    Constants.manifest2?.extra?.expoGo?.debuggerHost;
-
-  const localhostIp = debuggerHost ? debuggerHost.split(':')[0] : null;
-
-  if (localhostIp) {
-    return `http://${localhostIp}:8000/auth/google/idtoken/`;
-  }
-
-  // Fallback when hostUri isn't available.
-  if (Platform.OS === 'ios') {
-    // iOS Simulator shares the Mac's network directly.
     return 'http://localhost:8000/auth/google/idtoken/';
   }
 
-  // Android emulator fallback (10.0.2.2 maps to the host machine's localhost).
+  const apiBase = process.env.EXPO_PUBLIC_API_URL;
+  if (apiBase) {
+    return `${apiBase}/auth/google/idtoken/`;
+  }
+
+  // Fallback when detect-ip.js hasn't run or .env is missing
+  if (Platform.OS === 'ios') {
+    return 'http://localhost:8000/auth/google/idtoken/';
+  }
   return 'http://10.0.2.2:8000/auth/google/idtoken/';
 };
 const DJANGO_API_URL = getDjangoApiUrl();
@@ -48,21 +36,11 @@ export default function LoginScreen() {
   const { setToken, continueAsGuest } = useAuth();
   const [isSigningIn, setIsSigningIn] = useState(false);
 
-  // Helper to only toggle the white overlay on iOS
   const stopIosOverlay = () => {
     if (Platform.OS === 'ios') {
       setIsSigningIn(false);
     }
   };
-
-  useEffect(() => {
-    if (Platform.OS !== 'web' && GoogleSignin) {
-      GoogleSignin.configure({
-        webClientId: WEB_CLIENT_ID,
-        iosClientId: IOS_CLIENT_ID,
-      });
-    }
-  }, []);
 
   // ==========================================
   // WEB FLOW: Using expo-auth-session
@@ -136,7 +114,6 @@ export default function LoginScreen() {
 
   // ==========================================
   // NATIVE FLOW (Android/iOS): native Google Sign-In SDK
-  // Only the package name + SHA-1 need to be correctly configured in the Android Client on Google Cloud Console.
   // ==========================================
   const handleNativeLogin = async () => {
     if (!GoogleSignin) {
@@ -151,10 +128,6 @@ export default function LoginScreen() {
       return;
     }
 
-    // On iOS, show a white overlay behind the system sheet so Apple's
-    // translucent Google Sign-In popup stands out clearly against it,
-    // instead of blending with our dark background image. The overlay
-    // stays up until the user dismisses any resulting alert.
     if (Platform.OS === 'ios') {
       setIsSigningIn(true);
     }
@@ -164,7 +137,6 @@ export default function LoginScreen() {
 
       await GoogleSignin.signIn();
 
-      // Django backend verifies the idToken (JWT) directly using Google's
       const tokens = await GoogleSignin.getTokens();
       const idToken = tokens?.idToken;
 
@@ -175,9 +147,7 @@ export default function LoginScreen() {
         ]);
         return;
       }
-      // Send the ID token to Django backend for verification and session creation
       await sendTokenToDjango(idToken);
-      // Success path: no alert shown, so clear the overlay immediately
       stopIosOverlay();
     } catch (error: any) {
       if (error?.code === statusCodes.SIGN_IN_CANCELLED) {
@@ -205,9 +175,6 @@ export default function LoginScreen() {
     }
   };
 
-  // ==========================================
-  // HANDLE LOGIN BUTTON PRESS
-  // ==========================================
   const handleLogin = async () => {
     if (Platform.OS === 'web') {
       if (webRequest?.url) {
@@ -225,128 +192,63 @@ export default function LoginScreen() {
 
   return (
     <ImageBackground
-      style={styles.container}
+      className="flex-1"
       source={require('../assets/images/godrivinLogin.jpg')}
       resizeMode="cover"
     >
-      <View style={styles.overlay} />
+      <View className="absolute inset-0 bg-black/15" />
 
-      {/* White overlay shown only on iOS while the Google Sign-In flow is
-          active (including any resulting alert), so Apple's translucent
-          popup contrasts against a light background instead of our dark
-          hero image. */}
       {Platform.OS === 'ios' && isSigningIn && (
-        <View style={styles.signInOverlay} pointerEvents="none" />
+        <View className="absolute inset-0 bg-white/90 z-10" pointerEvents="none" />
       )}
 
-      <View style={styles.header}>
+      <View className="items-center pt-12">
         <Image
           source={require('../assets/images/godrivinLogo.jpg')}
-          style={styles.logoImage}
+          className="w-[130px] h-[130px] top-[150px]"
           resizeMode="contain"
         />
       </View>
 
-      <View style={styles.topContent}>
-        <Text style={styles.tagline}>Inspirational Self-Drive Journeys</Text>
+      <View className="flex-1 items-center justify-center px-6">
+        <Text
+          className="font-gothic-bold text-white text-2xl text-center"
+          style={{ lineHeight: 40 }}
+        >
+          Inspirational Self-Drive Journeys
+        </Text>
       </View>
 
-      <View style={styles.bottomCard}>
-        <Text style={styles.thirdPartyLabel}>Login With Third-Party Account</Text>
+      <View className="bg-white/90 rounded-t-[28px] pt-6 pb-10 px-6 items-center">
+        <Text
+          className="font-gothic text-[15px] font-semibold text-gray-800 mb-4"
+          style={{ lineHeight: 22 }}
+        >
+          Login With Third-Party Account
+        </Text>
 
         <TouchableOpacity
           disabled={!isRequestReady}
-          style={[styles.googleIconButton, !isRequestReady && styles.disabledButton]}
+          className={`w-14 h-14 rounded-full bg-white justify-center items-center mb-6 shadow-md ${
+            !isRequestReady ? 'opacity-50' : ''
+          }`}
           onPress={handleLogin}
         >
           <MaterialCommunityIcons name="google" size={28} color="#EA4335" />
         </TouchableOpacity>
 
-        <TouchableOpacity style={styles.guestButton} onPress={continueAsGuest}>
-          <Text style={styles.guestButtonText}>Continue As Guest</Text>
+        <TouchableOpacity
+          className="bg-[#F4B400] py-3.5 px-10 rounded-3xl w-full items-center"
+          onPress={continueAsGuest}
+        >
+          <Text
+            className="font-gothic-bold text-gray-800 text-base"
+            style={{ lineHeight: 22 }}
+          >
+            Continue As Guest
+          </Text>
         </TouchableOpacity>
       </View>
     </ImageBackground>
   );
 }
-
-const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-  },
-  overlay: {
-    ...StyleSheet.absoluteFillObject,
-    backgroundColor: 'rgba(0,0,0,0.15)',
-  },
-  signInOverlay: {
-    ...StyleSheet.absoluteFillObject,
-    backgroundColor: 'rgba(255,255,255,0.92)',
-    zIndex: 10,
-  },
-  header: {
-    paddingTop: 50,
-    alignItems: 'center',
-  },
-  topContent: {
-    flex: 1,
-    justifyContent: 'center',
-    alignItems: 'center',
-    paddingHorizontal: 24,
-  },
-  logoImage: {
-    top: 150,
-    width: 130,
-    height: 130,
-  },
-  tagline: {
-    color: '#fff',
-    fontSize: 24,
-    fontWeight: 'bold',
-    textAlign: 'center',
-  },
-  bottomCard: {
-    backgroundColor: 'rgba(255,255,255,0.9)',
-    borderTopLeftRadius: 28,
-    borderTopRightRadius: 28,
-    paddingTop: 24,
-    paddingBottom: 40,
-    paddingHorizontal: 24,
-    alignItems: 'center',
-  },
-  thirdPartyLabel: {
-    fontSize: 15,
-    fontWeight: '600',
-    color: '#222',
-    marginBottom: 16,
-  },
-  googleIconButton: {
-    width: 56,
-    height: 56,
-    borderRadius: 28,
-    backgroundColor: '#fff',
-    justifyContent: 'center',
-    alignItems: 'center',
-    marginBottom: 24,
-    shadowColor: '#000',
-    shadowOpacity: 0.15,
-    shadowRadius: 4,
-    shadowOffset: { width: 0, height: 2 },
-    elevation: 3,
-  },
-  disabledButton: {
-    opacity: 0.5,
-  },
-  guestButton: {
-    backgroundColor: '#F4B400',
-    paddingVertical: 14,
-    paddingHorizontal: 40,
-    borderRadius: 24,
-    width: '100%',
-    alignItems: 'center',
-  },
-  guestButtonText: {
-    color: '#222',
-    fontSize: 16,
-    fontWeight: 'bold',
-  },
-});
