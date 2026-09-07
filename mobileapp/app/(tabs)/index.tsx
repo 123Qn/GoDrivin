@@ -1,12 +1,15 @@
 import { View, Text, TouchableOpacity, ImageBackground, ActivityIndicator } from 'react-native';
 import { useFonts } from 'expo-font';
+import { router } from 'expo-router';
 
 export default function HomeScreen() {
   const [fontsLoaded] = useFonts({
     'CenturyGothic': require('@/assets/fonts/centurygothic.ttf'),
     'CenturyGothic-Bold': require('@/assets/fonts/centurygothic_bold.ttf'),
   });
-
+const handleStartAdventure = () => {
+  router.navigate('/(tabs)/adventure');
+}
   if (!fontsLoaded) {
     return (
       <View className="flex-1 justify-center items-center">
@@ -34,7 +37,7 @@ export default function HomeScreen() {
 
           <TouchableOpacity
             className="bg-[#F4B400] py-3 px-6 rounded-[20px]"
-            onPress={() => {}}
+            onPress={handleStartAdventure}
           >
             <Text
               className="font-gothic-bold text-[#222] text-[13px] tracking-[0.5px]"

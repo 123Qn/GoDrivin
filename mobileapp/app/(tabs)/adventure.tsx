@@ -28,7 +28,7 @@ export default function Adventure() {
   const router = useRouter();
 
   const handleStagePress = (stageId: number) => {
-    router.navigate('/(tabs)/map');
+    router.push(`/adventureDetail?stageId=${stageId}`);
     console.log(`${STAGES.find(s => s.id === stageId)?.label} pressed`);
   };
 

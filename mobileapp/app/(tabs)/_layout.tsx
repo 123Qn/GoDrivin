@@ -6,12 +6,16 @@ export default function TabLayout() {
   return (
     <Tabs
       screenOptions={{
-        headerStyle: { backgroundColor: '#007AFF' },
+        headerStyle: { backgroundColor: '#0B2E5C' },
         headerTintColor: '#fff',
         headerTitleAlign: 'center',
+        headerTitleStyle: {
+          fontFamily: 'CenturyGothic-Bold',
+          fontSize: 18,
+        },
         tabBarStyle: { height: 60, paddingBottom: 8 },
-        tabBarActiveTintColor: '#007AFF',
-        sceneStyle: { backgroundColor: '#F7F7F7' },
+        tabBarActiveTintColor: '#ffbd00',
+        sceneStyle: { backgroundColor: '#f7f7f7' },
       }}
     >
       <Tabs.Screen
@@ -33,11 +37,11 @@ export default function TabLayout() {
       <Tabs.Screen
         name="adventure"
         options={{
-          title: 'Adventure', // shows in the header bar
-          tabBarLabel: () => null, // hides only the tab bar label under the icon
+          title: 'Adventure',
+          tabBarLabel: () => null,
           tabBarIcon: () => (
-            <View className="w-14 h-14 rounded-full bg-[#FFBD00] justify-center items-center shadow-md">
-              <Ionicons name="leaf" size={26} color="#fff" />
+            <View className="w-11 h-11 rounded-full bg-[#FFBD00] justify-center items-center shadow-md">
+              <Ionicons name="compass" size={26} color="#fff" />
             </View>
           ),
           tabBarButton: (props) => (
