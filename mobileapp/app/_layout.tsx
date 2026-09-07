@@ -1,24 +1,57 @@
-import { DarkTheme, DefaultTheme, ThemeProvider } from '@react-navigation/native';
-import { Stack } from 'expo-router';
-import { StatusBar } from 'expo-status-bar';
-import 'react-native-reanimated';
+import '../global.css';
+import { useEffect } from 'react';
+import { Stack, useRouter, useSegments } from 'expo-router';
+import { ActivityIndicator, Platform, View } from 'react-native';
+import { AuthProvider, useAuth } from '../context/AuthContext';
+import { GoogleSignin } from '@react-native-google-signin/google-signin';
 
-import { useColorScheme } from '@/hooks/use-color-scheme';
+function NavigationGuard() {
+  const { userToken, isLoading, isGuest } = useAuth();
+  const segments = useSegments();
+  const router = useRouter();
 
-export const unstable_settings = {
-  anchor: '(tabs)',
-};
+  useEffect(() => {
+    if (isLoading) return;
 
-export default function RootLayout() {
-  const colorScheme = useColorScheme();
+    const inTabsGroup = segments[0] === '(tabs)';
+    const isAuthenticated = !!userToken || isGuest;
+
+    if (!isAuthenticated && inTabsGroup) {
+      router.replace('/login');
+    } else if (isAuthenticated && segments[0] === 'login') {
+      router.replace('/(tabs)');
+    }
+  }, [userToken, isGuest, segments, isLoading]);
+  
+  if (isLoading) {
+    return (
+      <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center' }}>
+        <ActivityIndicator size="large" color="#4285F4" />
+      </View>
+    );
+  }
 
   return (
-    <ThemeProvider value={colorScheme === 'dark' ? DarkTheme : DefaultTheme}>
-      <Stack>
-        <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
-        <Stack.Screen name="modal" options={{ presentation: 'modal', title: 'Modal' }} />
-      </Stack>
-      <StatusBar style="auto" />
-    </ThemeProvider>
+    <Stack screenOptions={{ headerShown: false }}>
+      <Stack.Screen name="login" />
+      <Stack.Screen name="(tabs)" />
+    </Stack>
+  );
+}
+const WEB_CLIENT_ID = 'REMOVED';
+const IOS_CLIENT_ID = 'REMOVED';
+
+// Configure Google Sign-In for both web and native platforms
+if (Platform.OS !== 'web' && GoogleSignin) {
+  GoogleSignin.configure({
+    webClientId: WEB_CLIENT_ID,
+    iosClientId: IOS_CLIENT_ID,
+  });
+}
+export default function RootLayout() {
+  return (
+    <AuthProvider>
+      <NavigationGuard />
+    </AuthProvider>
   );
 }

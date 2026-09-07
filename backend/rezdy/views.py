@@ -13,9 +13,23 @@ from django.http import JsonResponse
 from dj_rest_auth.registration.views import SocialLoginView
 from allauth.socialaccount.providers.google.views import GoogleOAuth2Adapter
 from allauth.socialaccount.providers.facebook.views import FacebookOAuth2Adapter
+from rest_framework.permissions import AllowAny
+
+# Used to define the GoogleIdTokenLoginView and FacebookLoginView for authentication.
+from allauth.socialaccount.providers.oauth2.client import OAuth2Error
+from allauth.socialaccount.models import SocialToken
+from allauth.socialaccount.helpers import complete_social_login
+from rest_framework.views import APIView
+from rest_framework.response import Response
+from rest_framework import serializers
+from rest_framework.authtoken.models import Token
+from google.oauth2 import id_token as google_id_token
+from google.auth.transport import requests as google_requests
+# Used to verify the Google ID token and extract user information.
+from rest_framework.authentication import TokenAuthentication
+from rest_framework.permissions import IsAuthenticated
 
 # Used to query all suppliers within a 25km radius
-
 def rezdy_test(request):
     if request.method != "GET":
         return JsonResponse(
@@ -300,20 +314,129 @@ def rezdy_createBooking(request):
         status=201
     )
 
-# Classes for Login Authentication Viewer. This is used to open third-party authenticators.
-# These authenticators generate a DRF auth token (by django) to create a app session for FRONTEND.
+# Classes for Login Authentication Viewer
+class GoogleIdTokenAdapter(GoogleOAuth2Adapter):
+    def complete_login(self, request, app, token, **kwargs):
+        response = kwargs.get("response") or {}
+        raw_id_token = response.get("id_token")
 
-class GoogleLogin(SocialLoginView): # Uses a JWT Login Method. 
+        if not raw_id_token:
+            raise OAuth2Error("id_token missing from response payload")
+
+        try:
+            idinfo = google_id_token.verify_oauth2_token(
+                raw_id_token,
+                google_requests.Request(),
+                audience=None,
+            )
+        except ValueError as e:
+            raise OAuth2Error(f"Invalid id_token: {e}")
+
+        allowed_audiences = {app.client_id}
+        if idinfo.get("aud") not in allowed_audiences:
+            raise OAuth2Error("Invalid audience in id_token")
+
+        if idinfo.get("iss") not in ("accounts.google.com", "https://accounts.google.com"):
+            raise OAuth2Error("Invalid issuer in id_token")
+
+        if not idinfo.get("email_verified"):
+            raise OAuth2Error("Email not verified by Google")
+
+        login = self.get_provider().sociallogin_from_response(request, idinfo)
+        return login
+# serializer for Google ID token login
+class GoogleIdTokenLoginSerializer(serializers.Serializer):
+    id_token = serializers.CharField(required=True)
+
+    def validate(self, attrs):
+        request = self.context.get("request")
+        adapter_class = self.context.get("adapter_class")
+        adapter = adapter_class(request)
+        app = adapter.get_provider().app
+
+        token = SocialToken(app=app)
+
+        login = adapter.complete_login(
+            request,
+            app,
+            token,
+            response={"id_token": attrs["id_token"]},
+        )
+        login.token = token
+        attrs["login"] = login
+        return attrs
+# social login view for Google and Facebook
+class GoogleLogin(SocialLoginView):
     adapter_class = GoogleOAuth2Adapter
+    authentication_classes = []      # off SessionAuthentication no CSRF
+    permission_classes = [AllowAny]  # login endpoint, no authentication required
 
-class FacebookLogin(SocialLoginView): # Unknown and has not been implemented yet.
+class GoogleIdTokenLoginView(APIView):
+    permission_classes = [AllowAny]
+    authentication_classes = []
+
+    def post(self, request):
+        serializer = GoogleIdTokenLoginSerializer(
+            data=request.data,
+            context={"request": request, "adapter_class": GoogleIdTokenAdapter},
+        )
+
+        try:
+            serializer.is_valid(raise_exception=True)
+        except OAuth2Error as e:
+            return Response({"error": str(e)}, status=401)
+
+        login = serializer.validated_data["login"]
+
+        try:
+            complete_social_login(request, login)
+        except OAuth2Error as e:
+            return Response({"error": str(e)}, status=401)
+
+        user = login.user
+        drf_token, _ = Token.objects.get_or_create(user=user)
+
+        return Response(
+            {
+                "key": drf_token.key,
+                "user": {
+                    "email": user.email,
+                    "username": user.username,
+                },
+            },
+            status=200,
+        )
+class FacebookLogin(SocialLoginView):
     adapter_class = FacebookOAuth2Adapter
-        
-# Some Future implementation needed:
-# - Login Verification via Authorization: Token. 
-# - Re-Login Scenarios to ensure same user.
+    authentication_classes = []
+    permission_classes = [AllowAny]
+# Logout view for token-based authentication
+class LogoutView(APIView):
+    authentication_classes = [TokenAuthentication]
+    permission_classes = [IsAuthenticated]
 
+    def post(self, request):
+        try:
+            request.user.auth_token.delete()
+        except (AttributeError, Token.DoesNotExist):
+            pass
+        return Response({"detail": "Logged out"}, status=200)
+#verify session token for authenticated users
+class VerifySessionView(APIView):
+    authentication_classes = [TokenAuthentication]
+    permission_classes = [IsAuthenticated]
 
+    def get(self, request):
+        return Response(
+            {
+                "valid": True,
+                "user": {
+                    "email": request.user.email,
+                    "username": request.user.username,
+                },
+            },
+            status=200,
+        )
 def venues(request):
     venues = ParticipatingVenue.objects.all()
 

@@ -1,0 +1,254 @@
+import React, { useEffect, useState } from 'react';
+import { View, Text, TouchableOpacity, Alert, Platform, ImageBackground, Image } from 'react-native';
+import { MaterialCommunityIcons } from '@expo/vector-icons';
+import * as Google from 'expo-auth-session/providers/google';
+import * as WebBrowser from 'expo-web-browser';
+import { GoogleSignin, statusCodes } from '@react-native-google-signin/google-signin';
+import { useAuth } from '../context/AuthContext';
+
+WebBrowser.maybeCompleteAuthSession();
+
+const WEB_CLIENT_ID = 'REMOVED';
+const IOS_CLIENT_ID = 'REMOVED';
+
+const getDjangoApiUrl = () => {
+  if (Platform.OS === 'web') {
+    return 'http://localhost:8000/auth/google/idtoken/';
+  }
+
+  const apiBase = process.env.EXPO_PUBLIC_API_URL;
+  if (apiBase) {
+    return `${apiBase}/auth/google/idtoken/`;
+  }
+
+  // Fallback when detect-ip.js hasn't run or .env is missing
+  if (Platform.OS === 'ios') {
+    return 'http://localhost:8000/auth/google/idtoken/';
+  }
+  return 'http://10.0.2.2:8000/auth/google/idtoken/';
+};
+const DJANGO_API_URL = getDjangoApiUrl();
+
+//===============================
+// Login Logic
+//===============================
+export default function LoginScreen() {
+  const { setToken, continueAsGuest } = useAuth();
+  const [isSigningIn, setIsSigningIn] = useState(false);
+
+  const stopIosOverlay = () => {
+    if (Platform.OS === 'ios') {
+      setIsSigningIn(false);
+    }
+  };
+
+  // ==========================================
+  // WEB FLOW: Using expo-auth-session
+  // ==========================================
+  const webRedirectUri = Platform.OS === 'web' ? window.location.origin : 'http://localhost:8081';
+
+  const [webRequest, webResponse, webPromptAsync] = Google.useAuthRequest({
+    clientId: WEB_CLIENT_ID,
+    webClientId: WEB_CLIENT_ID,
+    redirectUri: webRedirectUri,
+    scopes: ['profile', 'email'],
+    extraParams: { prompt: 'select_account' },
+  });
+
+  useEffect(() => {
+    if (Platform.OS !== 'web')
+      return;
+    if (window.location.hash) {
+      const params = new URLSearchParams(window.location.hash.replace('#', '?'));
+      const idToken = params.get('id_token');
+      const accessToken = params.get('access_token');
+      const googleToken = idToken || accessToken;
+      if (googleToken) {
+        window.history.replaceState({}, document.title, window.location.pathname);
+        sendTokenToDjango(googleToken);
+        return;
+      }
+    }
+
+    if (webResponse?.type === 'success') {
+      console.log('Web response authentication:', webResponse.authentication);
+      const { access_token, id_token } = webResponse.authentication || {};
+      const googleToken = id_token || access_token;
+      if (googleToken) sendTokenToDjango(googleToken);
+    } else if (webResponse?.type === 'error') {
+      console.error('Google OAuth Error:', webResponse.error);
+    }
+  }, [webResponse]);
+
+  // ==========================================
+  // SEND TOKEN TO DJANGO BACKEND
+  // ==========================================
+  const sendTokenToDjango = async (googleToken: string) => {
+    try {
+      console.log('>>> Sending token to:', DJANGO_API_URL);
+
+      const apiResponse = await fetch(DJANGO_API_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ id_token: googleToken }),
+      });
+
+      const data = await apiResponse.json();
+
+      if (apiResponse.ok) {
+        const sessionToken = data.key || data.access_token;
+        setToken(sessionToken);
+      } else {
+        Alert.alert('Failed', 'Authentication with server failed', [
+          { text: 'OK', onPress: stopIosOverlay },
+        ]);
+        console.error('Django Error Response:', data);
+      }
+    } catch (error) {
+      Alert.alert('Connection Error', 'Cannot connect to Django server', [
+        { text: 'OK', onPress: stopIosOverlay },
+      ]);
+      console.error('Connection Error:', error);
+    }
+  };
+
+  // ==========================================
+  // NATIVE FLOW (Android/iOS): native Google Sign-In SDK
+  // ==========================================
+  const handleNativeLogin = async () => {
+    if (!GoogleSignin) {
+      console.error(
+        'GoogleSignin module is unavailable - native module is not linked correctly. Rebuild the app.'
+      );
+      Alert.alert(
+        'Configuration Error',
+        'App is not built correctly with Google Sign-In. Please rebuild (npx expo run:android).',
+        [{ text: 'OK', onPress: stopIosOverlay }]
+      );
+      return;
+    }
+
+    if (Platform.OS === 'ios') {
+      setIsSigningIn(true);
+    }
+
+    try {
+      await GoogleSignin.hasPlayServices();
+
+      await GoogleSignin.signIn();
+
+      const tokens = await GoogleSignin.getTokens();
+      const idToken = tokens?.idToken;
+
+      if (!idToken) {
+        console.error('ID token not found in response:', tokens);
+        Alert.alert('Login Error', 'Cannot retrieve token from Google', [
+          { text: 'OK', onPress: stopIosOverlay },
+        ]);
+        return;
+      }
+      await sendTokenToDjango(idToken);
+      stopIosOverlay();
+    } catch (error: any) {
+      if (error?.code === statusCodes.SIGN_IN_CANCELLED) {
+        Alert.alert(
+          'Sign-In Cancelled',
+          'You cancelled the Google Sign-In process.',
+          [{ text: 'OK', onPress: stopIosOverlay }]
+        );
+        return;
+      }
+
+      if (error?.code === statusCodes.PLAY_SERVICES_NOT_AVAILABLE) {
+        Alert.alert('Login Error', 'Device is missing Google Play Services', [
+          { text: 'OK', onPress: stopIosOverlay },
+        ]);
+        return;
+      }
+
+      console.error('Google Sign-In error:', error);
+      Alert.alert(
+        'Login Cancelled',
+        'You cancelled the login process or an error occurred. Please try again.',
+        [{ text: 'OK', onPress: stopIosOverlay }]
+      );
+    }
+  };
+
+  const handleLogin = async () => {
+    if (Platform.OS === 'web') {
+      if (webRequest?.url) {
+        window.location.href = webRequest.url;
+      } else {
+        await webPromptAsync();
+      }
+      return;
+    }
+
+    await handleNativeLogin();
+  };
+
+  const isRequestReady = Platform.OS === 'web' ? !!webRequest : true;
+
+  return (
+    <ImageBackground
+      className="flex-1"
+      source={require('../assets/images/godrivinLogin.jpg')}
+      resizeMode="cover"
+    >
+      <View className="absolute inset-0 bg-black/15" />
+
+      {Platform.OS === 'ios' && isSigningIn && (
+        <View className="absolute inset-0 bg-white/90 z-10" pointerEvents="none" />
+      )}
+
+      <View className="items-center pt-12">
+        <Image
+          source={require('../assets/images/godrivinLogo.jpg')}
+          className="w-[130px] h-[130px] top-[150px]"
+          resizeMode="contain"
+        />
+      </View>
+
+      <View className="flex-1 items-center justify-center px-6">
+        <Text
+          className="font-gothic-bold text-white text-2xl text-center"
+          style={{ lineHeight: 40 }}
+        >
+          Inspirational Self-Drive Journeys
+        </Text>
+      </View>
+
+      <View className="bg-white/90 rounded-t-[28px] pt-6 pb-10 px-6 items-center">
+        <Text
+          className="font-gothic text-[15px] font-semibold text-gray-800 mb-4"
+          style={{ lineHeight: 22 }}
+        >
+          Login With Third-Party Account
+        </Text>
+
+        <TouchableOpacity
+          disabled={!isRequestReady}
+          className={`w-14 h-14 rounded-full bg-white justify-center items-center mb-6 shadow-md ${
+            !isRequestReady ? 'opacity-50' : ''
+          }`}
+          onPress={handleLogin}
+        >
+          <MaterialCommunityIcons name="google" size={28} color="#EA4335" />
+        </TouchableOpacity>
+
+        <TouchableOpacity
+          className="bg-[#F4B400] py-3.5 px-10 rounded-3xl w-full items-center"
+          onPress={continueAsGuest}
+        >
+          <Text
+            className="font-gothic-bold text-gray-800 text-base"
+            style={{ lineHeight: 22 }}
+          >
+            Continue As Guest
+          </Text>
+        </TouchableOpacity>
+      </View>
+    </ImageBackground>
+  );
+}
