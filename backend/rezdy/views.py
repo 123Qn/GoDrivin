@@ -1,6 +1,6 @@
 from django.shortcuts import render
 from .models import Product, ProductPriceOption, ProductBookingField, ProductImage, ProductLocationAddress, Booking, User
-from .models import ParticipatingVenue
+from .models import ParticipatingVenue, RoadTrip
 
 
 # Create your views here.
@@ -314,6 +314,7 @@ class FacebookLogin(SocialLoginView): # Unknown and has not been implemented yet
 # - Re-Login Scenarios to ensure same user.
 
 
+# return all the venues in the ParticipatingVenue table as JSON
 def venues(request):
     venues = ParticipatingVenue.objects.all()
 
@@ -333,5 +334,29 @@ def venues(request):
 
     return JsonResponse(data, safe=False)
 
+
+# return all the venues in the ParticipatingVenue table as JSON
+def roadtrips(request):
+    roadtrips = RoadTrip.objects.all()
+
+    data = [
+        {
+            "name": roadtrip.name,
+            "region": roadtrip.region,
+            "description": roadtrip.description,
+            "pointsOfInterest": [
+                {
+                    "name": poi.name,
+                    "description": poi.description,
+                    "latitude": float(poi.latitude),
+                    "longitude": float(poi.longitude),
+                }
+                for poi in roadtrip.roadtrip_POIs.all()
+            ],
+        }
+        for roadtrip in roadtrips
+    ]
+
+    return JsonResponse(data, safe=False)
 
     

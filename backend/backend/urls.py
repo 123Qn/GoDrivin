@@ -17,7 +17,7 @@ Including another URLconf
 from django.contrib import admin
 from django.urls import path
 from rezdy.views import rezdy_test, rezdy_Booking, rezdy_createBooking, GoogleLogin, FacebookLogin #From rezdy app.
-from rezdy.views import venues
+from rezdy.views import venues, roadtrips
 
 
 urlpatterns = [
@@ -28,4 +28,5 @@ urlpatterns = [
     path('api/auth/google/', GoogleLogin.as_view()),
     path('api/auth/facebook/', FacebookLogin.as_view()),
     path("api/venues/", venues),
+    path("api/roadtrips/", roadtrips),
 ]
