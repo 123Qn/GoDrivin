@@ -1,4 +1,33 @@
 
+
+
+# Important Note
+
+## Map Data & Attribution
+The interactive NSW region maps (Adventure feature) use real geographic
+boundary data, not hand-drawn shapes. Source and licensing:
+
+- **Boundary data**: Australian Bureau of Statistics (ABS), ASGS Edition 3
+  (Local Government Areas, 2023), licensed under
+  [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+- **Downloaded via**: [magda-io/magda-regions](https://github.com/magda-io/magda-regions)
+  (`LGA_2023.ndjson`), licensed under
+  [Apache License 2.0](https://www.apache.org/licenses/LICENSE-2.0).
+- Regions were grouped to match the official
+  [Destination NSW tourism regions](https://www.visitnsw.com/), then
+  simplified and converted to SVG paths for mobile rendering.
+- See `data/nswTourismRegions.ts` for the generated path data and
+  full attribution comment.
+
+**Required when shipping this app**: include a short credit somewhere
+in the app (e.g. an "About" screen or settings footer), for example:
+
+> Map boundary data © Australian Bureau of Statistics,
+> licensed under CC BY 4.0.
+
+Both licenses permit commercial use and redistribution — attribution is
+the only requirement. No permission or fee is needed.
+
 ## Get started
 ## Please Note: Just test on Android/IOS dont select WEB otherwise it may broken cause web UI is it set properly
 1. Install dependencies
