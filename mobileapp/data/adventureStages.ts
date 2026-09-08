@@ -1,9 +1,9 @@
 // Shared data source for Adventure stages. For now only
 // adventure-detail.tsx reads from this file.
-
+// read from DB later.
 export type RoutePoint = {
-  id: string;    // 'A' | 'B' | 'C' | 'D' ...
-  label: string; // display name of the stop (for the map later)
+  id: string;   
+  label: string; 
 };
 
 export type PointOfInterest = {
@@ -11,21 +11,20 @@ export type PointOfInterest = {
   title: string;
   subtitle: string;
   image: any;
-  route: RoutePoint[]; // stops that make up this specific point-of-interest's trip
+  route: RoutePoint[]; 
 };
 
 export type StageDetail = {
   id: number;
-  regionTitle: string;      // top summary shown once, e.g. "Blue Mountains"
+  regionTitle: string;    
   regionSummary: string;
   regionDescription: string;
   regionMapImage: any;
-  points: PointOfInterest[]; // multiple cards, each with its own image/title/Start
+  points: PointOfInterest[]; 
 };
 
 export const STAGE_DETAILS: Record<number, StageDetail> = {
   5: {
-    // id: 5 = New South Wales, from the STAGES array on the main Adventure screen
     id: 5,
     regionTitle: 'Blue Mountains',
     regionSummary:
