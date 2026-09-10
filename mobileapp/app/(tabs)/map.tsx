@@ -1,12 +1,9 @@
-import { WebView } from 'react-native-webview';
+import { View, Text, SafeAreaView } from "react-native";
 
 export default function Map() {
   return (
-    // I just put for test flow remove it if needed 
-    <WebView
-      source={{
-        html: `<iframe width="100%" height="100%" style="border:0" src="https://maps.google.com/maps?q=Australia&z=6&output=embed"></iframe>`,
-      }}
-    />
+    <SafeAreaView className="flex-1 justify-center items-center">
+      <Text>Map Screen</Text>
+    </SafeAreaView>
   );
 }

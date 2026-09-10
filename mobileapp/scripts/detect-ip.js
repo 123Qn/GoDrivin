@@ -1,3 +1,4 @@
+// Detect the local IP address and write it to .env for Expo to use as the API URL.
 const os = require('os');
 const fs = require('fs');
 const path = require('path');

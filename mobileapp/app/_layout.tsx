@@ -18,11 +18,14 @@ function NavigationGuard() {
 
     if (!isAuthenticated && inTabsGroup) {
       router.replace('/login');
-    } else if (isAuthenticated && segments[0] === 'login') {
+    } else if (!!userToken && segments[0] === 'login') {
+      // Only auto-redirect to tabs when there's a real token (real login).
+      // Guests are allowed to visit /login manually (e.g. to upgrade
+      // from guest mode to a real account) without being bounced back.
       router.replace('/(tabs)');
     }
   }, [userToken, isGuest, segments, isLoading]);
-  
+
   if (isLoading) {
     return (
       <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center' }}>

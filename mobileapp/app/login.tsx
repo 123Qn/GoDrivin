@@ -3,6 +3,7 @@ import { View, Text, TouchableOpacity, Alert, Platform, ImageBackground, Image }
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import * as Google from 'expo-auth-session/providers/google';
 import * as WebBrowser from 'expo-web-browser';
+import { useRouter } from 'expo-router';
 import { GoogleSignin, statusCodes } from '@react-native-google-signin/google-signin';
 import { useAuth } from '../context/AuthContext';
 
@@ -21,7 +22,6 @@ const getDjangoApiUrl = () => {
     return `${apiBase}/auth/google/idtoken/`;
   }
 
-  // Fallback when detect-ip.js hasn't run or .env is missing
   if (Platform.OS === 'ios') {
     return 'http://localhost:8000/auth/google/idtoken/';
   }
@@ -33,7 +33,8 @@ const DJANGO_API_URL = getDjangoApiUrl();
 // Login Logic
 //===============================
 export default function LoginScreen() {
-  const { setToken, continueAsGuest } = useAuth();
+  const { setToken, setUserInfo, continueAsGuest } = useAuth();
+  const router = useRouter();
   const [isSigningIn, setIsSigningIn] = useState(false);
 
   const stopIosOverlay = () => {
@@ -135,7 +136,11 @@ export default function LoginScreen() {
     try {
       await GoogleSignin.hasPlayServices();
 
-      await GoogleSignin.signIn();
+      // capture the actual return value from signIn()
+      const signInResult = await GoogleSignin.signIn();
+      // return user 
+      const googleUser =
+        (signInResult as any)?.data?.user ?? (signInResult as any)?.user ?? null;
 
       const tokens = await GoogleSignin.getTokens();
       const idToken = tokens?.idToken;
@@ -147,7 +152,17 @@ export default function LoginScreen() {
         ]);
         return;
       }
+
       await sendTokenToDjango(idToken);
+
+      if (googleUser) {
+        setUserInfo({
+          name: googleUser.name ?? null,
+          email: googleUser.email ?? null,
+          photo: googleUser.photo ?? null,
+        });
+      }
+
       stopIosOverlay();
     } catch (error: any) {
       if (error?.code === statusCodes.SIGN_IN_CANCELLED) {
@@ -166,10 +181,9 @@ export default function LoginScreen() {
         return;
       }
 
-      console.error('Google Sign-In error:', error);
       Alert.alert(
-        'Login Cancelled',
-        'You cancelled the login process or an error occurred. Please try again.',
+        'Login Error',
+        'There was an error during login. Please try again.',
         [{ text: 'OK', onPress: stopIosOverlay }]
       );
     }
@@ -186,6 +200,12 @@ export default function LoginScreen() {
     }
 
     await handleNativeLogin();
+  };
+
+  // Continue as guest: set guest state, then explicitly navigate to tabs
+  const handleContinueAsGuest = () => {
+    continueAsGuest();
+    router.replace('/(tabs)');
   };
 
   const isRequestReady = Platform.OS === 'web' ? !!webRequest : true;
@@ -229,9 +249,8 @@ export default function LoginScreen() {
 
         <TouchableOpacity
           disabled={!isRequestReady}
-          className={`w-14 h-14 rounded-full bg-white justify-center items-center mb-6 shadow-md ${
-            !isRequestReady ? 'opacity-50' : ''
-          }`}
+          className={`w-14 h-14 rounded-full bg-white justify-center items-center mb-6 shadow-md ${!isRequestReady ? 'opacity-50' : ''
+            }`}
           onPress={handleLogin}
         >
           <MaterialCommunityIcons name="google" size={28} color="#EA4335" />
@@ -239,7 +258,7 @@ export default function LoginScreen() {
 
         <TouchableOpacity
           className="bg-[#F4B400] py-3.5 px-10 rounded-3xl w-full items-center"
-          onPress={continueAsGuest}
+          onPress={handleContinueAsGuest}
         >
           <Text
             className="font-gothic-bold text-gray-800 text-base"

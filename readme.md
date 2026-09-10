@@ -26,3 +26,4 @@ ALTER DATABASE dbprototype OWNER TO admin_user;
 \connect dbprototype --This line might be unnecessary
 ```
 * Run `python manage.py makemigrations` and `python manage.py migrate`.
+

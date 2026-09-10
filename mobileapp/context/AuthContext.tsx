@@ -1,30 +1,36 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
 import { Platform } from 'react-native';
 import * as SecureStore from 'expo-secure-store';
-import Constants from 'expo-constants';
 
 const TOKEN_KEY = 'userToken';
+const USER_INFO_KEY = 'userInfo';
 
-const getVerifyApiUrl = () => {
+const getApiBase = () => {
   if (Platform.OS === 'web') {
-    return 'http://localhost:8000/auth/verify/';
+    return 'http://localhost:8000';
   }
+  const apiBase = process.env.EXPO_PUBLIC_API_URL;
+  if (apiBase) return apiBase;
 
-  const debuggerHost = Constants.expoConfig?.hostUri || Constants.manifest2?.extra?.expoGo?.debuggerHost;
-  const localhostIp = debuggerHost ? debuggerHost.split(':')[0] : null;
-
-  if (localhostIp) {
-    return `http://${localhostIp}:8000/auth/verify/`;
+  if (Platform.OS === 'ios') {
+    return 'http://localhost:8000';
   }
-
-  return 'http://192.168.0.254:8000/auth/verify/';// this is my local phone change to your local ip  or http://
+  return 'http://10.0.2.2:8000';
 };
 
-const VERIFY_API_URL = getVerifyApiUrl();
+const VERIFY_API_URL = `${getApiBase()}/auth/verify/`;
+
+export type UserInfo = {
+  name: string | null;
+  email: string | null;
+  photo: string | null;
+};
 
 type AuthContextType = {
   userToken: string | null;
+  userInfo: UserInfo | null;
   setToken: (token: string | null) => void;
+  setUserInfo: (info: UserInfo | null) => void;
   isLoading: boolean;
   isGuest: boolean;
   continueAsGuest: () => void;
@@ -33,7 +39,9 @@ type AuthContextType = {
 
 const AuthContext = createContext<AuthContextType>({
   userToken: null,
+  userInfo: null,
   setToken: () => {},
+  setUserInfo: () => {},
   isLoading: true,
   isGuest: false,
   continueAsGuest: () => {},
@@ -42,6 +50,7 @@ const AuthContext = createContext<AuthContextType>({
 
 export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
   const [userToken, setUserToken] = useState<string | null>(null);
+  const [userInfo, setUserInfoState] = useState<UserInfo | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [isGuest, setIsGuest] = useState(false);
 
@@ -59,7 +68,21 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
           return;
         }
 
-        // check token validity with the server
+        // load cached user info from storage first, so UI has something
+        // to show immediately while we verify the token with the server
+        const storedInfo =
+          Platform.OS === 'web'
+            ? localStorage.getItem(USER_INFO_KEY)
+            : await SecureStore.getItemAsync(USER_INFO_KEY);
+
+        if (storedInfo) {
+          try {
+            setUserInfoState(JSON.parse(storedInfo));
+          } catch {
+            // will just show empty profile
+          }
+        }
+
         try {
           const response = await fetch(VERIFY_API_URL, {
             method: 'GET',
@@ -69,13 +92,11 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
           if (response.ok) {
             setUserToken(token);
           } else {
-            // expired or invalid token, clear it
             await clearStoredToken();
             setUserToken(null);
+            setUserInfoState(null);
           }
         } catch (networkError) {
-          // could not reach server, keep the token for offline use
-          // temporarily set the token
           console.error('Verify session network error:', networkError);
           setUserToken(token);
         }
@@ -92,8 +113,10 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
   const clearStoredToken = async () => {
     if (Platform.OS === 'web') {
       localStorage.removeItem(TOKEN_KEY);
+      localStorage.removeItem(USER_INFO_KEY);
     } else {
       await SecureStore.deleteItemAsync(TOKEN_KEY);
+      await SecureStore.deleteItemAsync(USER_INFO_KEY);
     }
   };
 
@@ -102,6 +125,9 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
 
     if (token) {
       setIsGuest(false);
+    } else {
+      // clear cached profile info on logout
+      setUserInfoState(null);
     }
 
     if (Platform.OS === 'web') {
@@ -109,6 +135,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
         localStorage.setItem(TOKEN_KEY, token);
       } else {
         localStorage.removeItem(TOKEN_KEY);
+        localStorage.removeItem(USER_INFO_KEY);
       }
       return;
     }
@@ -121,6 +148,28 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
       SecureStore.deleteItemAsync(TOKEN_KEY).catch((error) =>
         console.error('Failed to remove token:', error)
       );
+      SecureStore.deleteItemAsync(USER_INFO_KEY).catch(() => {});
+    }
+  };
+
+  const setUserInfo = (info: UserInfo | null) => {
+    setUserInfoState(info);
+
+    if (Platform.OS === 'web') {
+      if (info) {
+        localStorage.setItem(USER_INFO_KEY, JSON.stringify(info));
+      } else {
+        localStorage.removeItem(USER_INFO_KEY);
+      }
+      return;
+    }
+
+    if (info) {
+      SecureStore.setItemAsync(USER_INFO_KEY, JSON.stringify(info)).catch((error) =>
+        console.error('Failed to save user info:', error)
+      );
+    } else {
+      SecureStore.deleteItemAsync(USER_INFO_KEY).catch(() => {});
     }
   };
 
@@ -141,7 +190,16 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
 
   return (
     <AuthContext.Provider
-      value={{ userToken, setToken, isLoading, isGuest, continueAsGuest, requireAuth }}
+      value={{
+        userToken,
+        userInfo,
+        setToken,
+        setUserInfo,
+        isLoading,
+        isGuest,
+        continueAsGuest,
+        requireAuth,
+      }}
     >
       {children}
     </AuthContext.Provider>
