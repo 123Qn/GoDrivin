@@ -16,13 +16,10 @@ Including another URLconf
 """
 from django.contrib import admin
 from django.urls import path
-<<<<<<< HEAD
 from rezdy.views import GoogleIdTokenLoginView, LogoutView, VerifySessionView, rezdy_test, rezdy_Booking, rezdy_createBooking, GoogleLogin, FacebookLogin #From rezdy app.
 from rezdy.views import venues
-=======
 from rezdy.views import rezdy_test, rezdy_Booking, rezdy_createBooking, GoogleLogin, FacebookLogin #From rezdy app.
 from rezdy.views import venues, roadtrips
->>>>>>> DatabaseBackend
 
 
 urlpatterns = [
