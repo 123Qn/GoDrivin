@@ -426,7 +426,6 @@ class VerifySessionView(APIView):
     authentication_classes = [TokenAuthentication]
     permission_classes = [IsAuthenticated]
 
-<<<<<<< HEAD
     def get(self, request):
         return Response(
             {
@@ -438,9 +437,7 @@ class VerifySessionView(APIView):
             },
             status=200,
         )
-=======
 # return all the venues in the ParticipatingVenue table as JSON
->>>>>>> DatabaseBackend
 def venues(request):
     venues = ParticipatingVenue.objects.all()
 
