@@ -66,6 +66,11 @@ const handleStagePress = (stageId: number) => {
             />
           ))}
         </View>
+        <View className="mx-4 mb-4 relative items-center justify-center">
+          <Text className="font-gothic text-lg text-center">
+            Please Select A State For Your Adventure
+          </Text>
+        </View>
       </View>
 
       {/* Footer */}

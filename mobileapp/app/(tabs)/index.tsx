@@ -29,7 +29,7 @@ const handleStartAdventure = () => {
 
         <View className="items-center px-6">
           <Text
-            className="font-gothic-bold text-white text-[22px] text-center mb-4"
+            className=" text-white text-[22px] text-center mb-4"
             style={{ lineHeight: 30 }}
           >
             Inspirational Self-Drive Journeys

@@ -20,7 +20,8 @@ export default function AdventureDetail() {
   const [selectedRegionLabel, setSelectedRegionLabel] = useState<string>('Blue Mountains');
 
   const handleStart = (point: PointOfInterest) => {
-    console.log('Start pressed for:', point.title, 'route:', point.route);
+    router.navigate('/(tabs)/map');
+    console.log('Start pressed for:', point.title, 'route:', point.route);//test only
   };
 
   const handleShare = (point: PointOfInterest) => {
