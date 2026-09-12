@@ -1,24 +1,10 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
 import { Platform } from 'react-native';
 import * as SecureStore from 'expo-secure-store';
+import { AUTH_VERIFY_URL } from '@/lib/apiconfig';
 
 const TOKEN_KEY = 'userToken';
 const USER_INFO_KEY = 'userInfo';
-
-const getApiBase = () => {
-  if (Platform.OS === 'web') {
-    return 'http://localhost:8000';
-  }
-  const apiBase = process.env.EXPO_PUBLIC_API_URL;
-  if (apiBase) return apiBase;
-
-  if (Platform.OS === 'ios') {
-    return 'http://localhost:8000';
-  }
-  return 'http://10.0.2.2:8000';
-};
-
-const VERIFY_API_URL = `${getApiBase()}/auth/verify/`;
 
 export type UserInfo = {
   name: string | null;
@@ -34,6 +20,7 @@ type AuthContextType = {
   isLoading: boolean;
   isGuest: boolean;
   continueAsGuest: () => void;
+  logout: () => void;
   requireAuth: (onAuthenticated: () => void, onNeedsLogin?: () => void) => void;
 };
 
@@ -45,6 +32,7 @@ const AuthContext = createContext<AuthContextType>({
   isLoading: true,
   isGuest: false,
   continueAsGuest: () => {},
+  logout: () => {},
   requireAuth: () => {},
 });
 
@@ -68,8 +56,6 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
           return;
         }
 
-        // load cached user info from storage first, so UI has something
-        // to show immediately while we verify the token with the server
         const storedInfo =
           Platform.OS === 'web'
             ? localStorage.getItem(USER_INFO_KEY)
@@ -84,7 +70,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
         }
 
         try {
-          const response = await fetch(VERIFY_API_URL, {
+          const response = await fetch(AUTH_VERIFY_URL, {
             method: 'GET',
             headers: { Authorization: `Token ${token}` },
           });
@@ -178,6 +164,11 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
     setIsGuest(true);
   };
 
+  const logout = () => {
+    setIsGuest(false);
+    setToken(null);
+  };
+
   const requireAuth = (onAuthenticated: () => void, onNeedsLogin?: () => void) => {
     if (userToken) {
       onAuthenticated();
@@ -198,6 +189,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
         isLoading,
         isGuest,
         continueAsGuest,
+        logout,
         requireAuth,
       }}
     >

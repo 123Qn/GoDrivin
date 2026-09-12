@@ -3,31 +3,13 @@ import { View, Text, TouchableOpacity, Alert, Platform, ImageBackground, Image }
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import * as Google from 'expo-auth-session/providers/google';
 import * as WebBrowser from 'expo-web-browser';
-import { useRouter } from 'expo-router';
+import { useRouter, useLocalSearchParams } from 'expo-router';
 import { GoogleSignin, statusCodes } from '@react-native-google-signin/google-signin';
 import { useAuth } from '../context/AuthContext';
+import { AUTH_GOOGLE_IDTOKEN_URL } from '@/lib/apiconfig';
+import { GOOGLE_WEB_CLIENT_ID, GOOGLE_IOS_CLIENT_ID } from '@/lib/googleAuthConfig';
 
 WebBrowser.maybeCompleteAuthSession();
-
-const WEB_CLIENT_ID = 'REMOVED';
-const IOS_CLIENT_ID = 'REMOVED';
-
-const getDjangoApiUrl = () => {
-  if (Platform.OS === 'web') {
-    return 'http://localhost:8000/auth/google/idtoken/';
-  }
-
-  const apiBase = process.env.EXPO_PUBLIC_API_URL;
-  if (apiBase) {
-    return `${apiBase}/auth/google/idtoken/`;
-  }
-
-  if (Platform.OS === 'ios') {
-    return 'http://localhost:8000/auth/google/idtoken/';
-  }
-  return 'http://10.0.2.2:8000/auth/google/idtoken/';
-};
-const DJANGO_API_URL = getDjangoApiUrl();
 
 //===============================
 // Login Logic
@@ -35,11 +17,22 @@ const DJANGO_API_URL = getDjangoApiUrl();
 export default function LoginScreen() {
   const { setToken, setUserInfo, continueAsGuest } = useAuth();
   const router = useRouter();
+  const { redirect } = useLocalSearchParams<{ redirect?: string }>();
   const [isSigningIn, setIsSigningIn] = useState(false);
 
   const stopIosOverlay = () => {
     if (Platform.OS === 'ios') {
       setIsSigningIn(false);
+    }
+  };
+
+  const returnToPreviousScreen = () => {
+    if (redirect) {
+      router.replace(redirect);
+    } else if (router.canGoBack()) {
+      router.back();
+    } else {
+      router.replace('/(tabs)');
     }
   };
 
@@ -49,8 +42,8 @@ export default function LoginScreen() {
   const webRedirectUri = Platform.OS === 'web' ? window.location.origin : 'http://localhost:8081';
 
   const [webRequest, webResponse, webPromptAsync] = Google.useAuthRequest({
-    clientId: WEB_CLIENT_ID,
-    webClientId: WEB_CLIENT_ID,
+    clientId: GOOGLE_WEB_CLIENT_ID,
+    webClientId: GOOGLE_WEB_CLIENT_ID,
     redirectUri: webRedirectUri,
     scopes: ['profile', 'email'],
     extraParams: { prompt: 'select_account' },
@@ -86,9 +79,9 @@ export default function LoginScreen() {
   // ==========================================
   const sendTokenToDjango = async (googleToken: string) => {
     try {
-      console.log('>>> Sending token to:', DJANGO_API_URL);
+      console.log('>>> Sending token to:', AUTH_GOOGLE_IDTOKEN_URL);
 
-      const apiResponse = await fetch(DJANGO_API_URL, {
+      const apiResponse = await fetch(AUTH_GOOGLE_IDTOKEN_URL, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ id_token: googleToken }),
@@ -99,6 +92,7 @@ export default function LoginScreen() {
       if (apiResponse.ok) {
         const sessionToken = data.key || data.access_token;
         setToken(sessionToken);
+        returnToPreviousScreen();
       } else {
         Alert.alert('Failed', 'Authentication with server failed', [
           { text: 'OK', onPress: stopIosOverlay },
@@ -188,6 +182,7 @@ export default function LoginScreen() {
       );
     }
   };
+  
 
   const handleLogin = async () => {
     if (Platform.OS === 'web') {
@@ -202,10 +197,9 @@ export default function LoginScreen() {
     await handleNativeLogin();
   };
 
-  // Continue as guest: set guest state, then explicitly navigate to tabs
   const handleContinueAsGuest = () => {
     continueAsGuest();
-    router.replace('/(tabs)');
+    returnToPreviousScreen();
   };
 
   const isRequestReady = Platform.OS === 'web' ? !!webRequest : true;

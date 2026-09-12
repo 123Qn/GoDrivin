@@ -3,27 +3,10 @@ import { View, Text, TouchableOpacity, Alert, Platform, Image } from 'react-nati
 import { useRouter } from 'expo-router';
 import { useAuth } from '../../context/AuthContext';
 import { GoogleSignin } from '@react-native-google-signin/google-signin';
-
-const getLogoutApiUrl = () => {
-  if (Platform.OS === 'web') {
-    return 'http://localhost:8000/auth/logout/';
-  }
-
-  const apiBase = process.env.EXPO_PUBLIC_API_URL;
-  if (apiBase) {
-    return `${apiBase}/auth/logout/`;
-  }
-
-  if (Platform.OS === 'ios') {
-    return 'http://localhost:8000/auth/logout/';
-  }
-  return 'http://10.0.2.2:8000/auth/logout/';
-};
-
-const LOGOUT_API_URL = getLogoutApiUrl();
+import { AUTH_LOGOUT_URL } from '@/lib/apiconfig';
 
 export default function ProfileScreen() {
-  const { setToken, isGuest, userToken, userInfo } = useAuth();
+  const { logout, isGuest, userToken, userInfo } = useAuth();
   const router = useRouter();
   const [isLoggingOut, setIsLoggingOut] = useState(false);
 
@@ -42,7 +25,7 @@ export default function ProfileScreen() {
         onPress: async () => {
           if (userToken) {
             try {
-              await fetch(LOGOUT_API_URL, {
+              await fetch(AUTH_LOGOUT_URL, {
                 method: 'POST',
                 headers: {
                   'Content-Type': 'application/json',
@@ -62,14 +45,14 @@ export default function ProfileScreen() {
             }
           }
 
-          setToken(null);
+          logout();
           setIsLoggingOut(false);
         },
       },
     ]);
   };
 
-  // UI-only 
+  // UI-only
   const handleDeleteAccount = () => {
     Alert.alert(
       'Delete Account',
