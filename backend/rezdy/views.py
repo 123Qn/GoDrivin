@@ -29,6 +29,10 @@ from google.auth.transport import requests as google_requests
 from rest_framework.authentication import TokenAuthentication
 from rest_framework.permissions import IsAuthenticated
 
+from datetime import datetime
+from django.utils import timezone
+from allauth.socialaccount.models import SocialAccount
+
 # Used to query all suppliers within a 25km radius
 def rezdy_test(request):
     if request.method != "GET":
@@ -482,4 +486,136 @@ def roadtrips(request):
 
     return JsonResponse(data, safe=False)
 
-    
+#rezdy booking FE flow
+REZDY_API_KEY = "69f708868ddc45eaa1f9b9fad1ddeba5"
+REZDY_BASE_URL = "https://api.rezdy-staging.com/v1"
+
+
+def get_rezdy_user(auth_user):
+    social_account = SocialAccount.objects.filter(user=auth_user).first()
+    if social_account is None:
+        return None
+
+    rezdy_user, _ = User.objects.get_or_create(
+        providerUserID=social_account.uid,
+        defaults={"provider": social_account.provider},
+    )
+    return rezdy_user
+
+
+def rezdy_product_detail(request, productCode):
+    try:
+        product = Product.objects.get(productCode=productCode)
+    except Product.DoesNotExist:
+        return JsonResponse({"error": "Product not found"}, status=404)
+
+    image = product.booking_images.first()
+    location = product.location_addresses.first()
+
+    return JsonResponse({
+        "name": product.name,
+        "productCode": product.productCode,
+        "shortDescription": product.shortDescription,
+        "description": product.description,
+        "durationMinutes": product.durationMinutes,
+        "itemUrl": image.itemUrl if image else None,
+        "address": location.addressLine if location else None,
+        "priceOptions": [
+            {"id": po.productid, "label": po.label, "price": str(po.price)}
+            for po in product.price_options.all()
+        ],
+    })
+
+
+def rezdy_availability(request, productCode):
+    date_str = request.GET.get("date")
+    if not date_str:
+        return JsonResponse({"error": "Missing 'date' query param"}, status=400)
+
+    try:
+        datetime.strptime(date_str, "%Y-%m-%d")
+    except ValueError:
+        return JsonResponse({"error": "Invalid date format, use YYYY-MM-DD"}, status=400)
+
+    response = requests.get(
+        f"{REZDY_BASE_URL}/availability",
+        headers={"apiKey": REZDY_API_KEY},
+        params={
+            "productCode": productCode,
+            "startTimeLocal": f"{date_str} 00:00:00",
+            "endTimeLocal": f"{date_str} 23:59:59",
+            "limit": 100,
+        },
+    )
+
+    if response.status_code != 200:
+        return JsonResponse(response.json(), status=response.status_code)
+
+    sessions = response.json().get("sessions", [])
+
+    return JsonResponse({
+        "sessions": [
+            {
+                "id": s["id"],
+                "startTimeLocal": s["startTimeLocal"],
+                "endTimeLocal": s["endTimeLocal"],
+                "seatsAvailable": s.get("seatsAvailable", 0),
+            }
+            for s in sessions
+        ]
+    })
+
+
+class RequestCheckoutSessionView(APIView):
+    authentication_classes = [TokenAuthentication]
+    permission_classes = [IsAuthenticated]
+
+    def post(self, request):
+        productCode = request.data.get("productCode")
+        if not productCode:
+            return Response({"error": "productCode is required"}, status=400)
+
+        try:
+            product = Product.objects.get(productCode=productCode)
+        except Product.DoesNotExist:
+            return Response({"error": "Product not found"}, status=404)
+
+        rezdy_user = get_rezdy_user(request.user)
+        if rezdy_user is None:
+            return Response({"error": "No linked social account"}, status=400)
+
+        order_number = generate_order_number()
+        booking = Booking.objects.create(
+            user=rezdy_user, orderNumber=order_number, status="PENDING_CHECKOUT"
+        )
+
+        return Response({
+            "orderNumber": order_number,
+            "bookingId": booking.id,
+            "checkoutUrl": f"https://{product.supplierAlias}.rezdy-staging.com/view/{productCode}",
+        }, status=201)
+
+
+class MarkBookingConfirmedView(APIView):
+    authentication_classes = [TokenAuthentication]
+    permission_classes = [IsAuthenticated]
+
+    def post(self, request):
+        order_number = request.data.get("orderNumber")
+        if not order_number:
+            return Response({"error": "orderNumber is required"}, status=400)
+
+        rezdy_user = get_rezdy_user(request.user)
+        if rezdy_user is None:
+            return Response({"error": "No linked social account"}, status=400)
+
+        try:
+            booking = Booking.objects.get(orderNumber=order_number, user=rezdy_user)
+        except Booking.DoesNotExist:
+            return Response({"error": "Booking not found"}, status=404)
+
+        booking.status = "CONFIRMED"
+        booking.dateConfirmed = timezone.now()
+        booking.save()
+
+        return Response({"ok": True}, status=200)
