@@ -1,16 +1,40 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ReactElement } from 'react';
 import { View, Text, TouchableOpacity, ScrollView, ActivityIndicator, Image } from 'react-native';
 import { useRouter, useLocalSearchParams } from 'expo-router';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { fetchRoadTrips, slugifyRegionName, RoadTrip } from '@/services/adventureStages';
 import NswTourismRegionsMap from '@/components/NswTourismRegionsMap';
+import SaTourismRegionsMap from '@/components/SaTourismRegionsMap';
 
 
 const HERO_IMAGE = require('@/assets/images/hero.png');
 
 
-const NSW_STAGE_ID = 5;
+const STAGE_ID_SA = 4;
+const STAGE_ID_NSW = 5;
+
+type SubMapComponent = (props: { onRegionPress: (id: string, label: string) => void }) => ReactElement;
+
+type StageConfig = {
+  MapComponent: SubMapComponent;
+  defaultRegionId: string;
+  defaultRegionLabel: string;
+};
+
+
+const STAGE_CONFIG: Record<number, StageConfig> = {
+  [STAGE_ID_NSW]: {
+    MapComponent: NswTourismRegionsMap,
+    defaultRegionId: 'blue-mountains',
+    defaultRegionLabel: 'Blue Mountains',
+  },
+  [STAGE_ID_SA]: {
+    MapComponent: SaTourismRegionsMap,
+    defaultRegionId: 'adelaide',
+    defaultRegionLabel: 'Adelaide',
+  },
+};
 
 export default function AdventureDetail() {
   const router = useRouter();
@@ -18,7 +42,8 @@ export default function AdventureDetail() {
   const { stageId, label } = useLocalSearchParams<{ stageId?: string; label?: string }>();
 
   const numericStageId = stageId ? Number(stageId) : null;
-  const isNswStage = numericStageId === NSW_STAGE_ID;
+  const stageConfig = numericStageId !== null ? STAGE_CONFIG[numericStageId] : undefined;
+  const hasSubMap = !!stageConfig;
 
   const [roadTrips, setRoadTrips] = useState<RoadTrip[] | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -47,9 +72,19 @@ export default function AdventureDetail() {
     };
   }, []);
 
-  const [selectedRegionId, setSelectedRegionId] = useState<string>('blue-mountains');
-  const [selectedRegionLabel, setSelectedRegionLabel] = useState<string>('Blue Mountains');
+  const [selectedRegionId, setSelectedRegionId] = useState<string>(
+    stageConfig?.defaultRegionId ?? ''
+  );
+  const [selectedRegionLabel, setSelectedRegionLabel] = useState<string>(
+    stageConfig?.defaultRegionLabel ?? ''
+  );
 
+  useEffect(() => {
+    if (stageConfig) {
+      setSelectedRegionId(stageConfig.defaultRegionId);
+      setSelectedRegionLabel(stageConfig.defaultRegionLabel);
+    }
+  }, [numericStageId]);
 
   const [expandedPoiName, setExpandedPoiName] = useState<string | null>(null);
 
@@ -57,9 +92,8 @@ export default function AdventureDetail() {
     setExpandedPoiName((current) => (current === name ? null : name));
   };
 
-
   const selectedTrip =
-    isNswStage && roadTrips
+    hasSubMap && roadTrips
       ? roadTrips.find((trip) => slugifyRegionName(trip.region) === selectedRegionId) ?? null
       : null;
 
@@ -86,10 +120,10 @@ export default function AdventureDetail() {
     setSelectedRegionLabel(regionLabel);
   };
 
-  const isLoading = isNswStage && roadTrips === null && !loadError;
-  const hasContentForSelectedRegion = isNswStage && !!selectedTrip;
+  const isLoading = hasSubMap && roadTrips === null && !loadError;
+  const hasContentForSelectedRegion = hasSubMap && !!selectedTrip;
 
-  const underDevelopmentTitle = isNswStage ? selectedRegionLabel : (label ?? 'This region');
+  const underDevelopmentTitle = hasSubMap ? selectedRegionLabel : (label ?? 'This region');
 
   return (
     <View className="flex-1 bg-white">
@@ -110,12 +144,11 @@ export default function AdventureDetail() {
         className="flex-1"
         contentContainerStyle={{ paddingBottom: insets.bottom + 24 }}
       >
-        {/* Only render the NSW interactive sub-map when the pressed
-            state/territory on the main map was New South Wales */}
-        {isNswStage && (
+        {/* Render whichever state's interactive sub-map matches this stageId */}
+        {hasSubMap && stageConfig && (
           <>
             <View className="items-center mt-4 px-6" style={{ height: 260 }}>
-              <NswTourismRegionsMap onRegionPress={handleRegionPress} />
+              <stageConfig.MapComponent onRegionPress={handleRegionPress} />
             </View>
 
             <Text className="font-gothic-bold text-base text-[#0B2E5C] text-center mt-2 mb-1">
