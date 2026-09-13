@@ -3,7 +3,7 @@ import { View, Text, TouchableOpacity, ScrollView, ActivityIndicator, Image } fr
 import { useRouter, useLocalSearchParams } from 'expo-router';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { fetchRoadTrips, slugifyRegionName, RoadTrip } from '@/data/adventureStages';
+import { fetchRoadTrips, slugifyRegionName, RoadTrip } from '@/services/adventureStages';
 import NswTourismRegionsMap from '@/components/NswTourismRegionsMap';
 
 
