@@ -1,69 +1,39 @@
-// Shared data source for Adventure stages. For now only
-// adventure-detail.tsx reads from this file.
-// read from DB later.
-export type RoutePoint = {
-  id: string;   
-  label: string; 
-};
+
+const API_BASE_URL = process.env.EXPO_PUBLIC_API_URL;
+
+if (!API_BASE_URL) {
+  throw new Error(
+    'EXPO_PUBLIC_API_BASE_URL is not set. Add it to your .env file (e.g. http://192.168.0.254:8000) and restart Metro.'
+  );
+}
 
 export type PointOfInterest = {
-  id: string;
-  title: string;
-  subtitle: string;
-  image: any;
-  route: RoutePoint[]; 
+  name: string;
+  description: string;
+  latitude: number;
+  longitude: number;
 };
 
-export type StageDetail = {
-  id: number;
-  regionTitle: string;    
-  regionSummary: string;
-  regionDescription: string;
-  regionMapImage: any;
-  points: PointOfInterest[]; 
+export type RoadTrip = {
+  name: string;
+  region: string;
+  description: string;
+  pointsOfInterest: PointOfInterest[];
 };
 
-export const STAGE_DETAILS: Record<number, StageDetail> = {
-  5: {
-    id: 5,
-    regionTitle: 'Blue Mountains',
-    regionSummary:
-      'Katoomba, Leura, Wentworth Falls, Blackheath, Mt Victoria, Mt Wilson & Mt Tomah.',
-    regionDescription:
-      'A region of unique scenery and wilderness, small picturesque towns are surrounded by sandstone cliffs and deep valleys thick with rainforests.',
-    regionMapImage: require('@/assets/images/hero.png'),
-    points: [
-      {
-        id: 'blackheath-mt-victoria',
-        title: 'Blackheath & Mt Victoria (Blue Mountains)',
-        subtitle: 'Town of Blackheath, Village of Mt Victoria & spectacular lookouts',
-        image: require('@/assets/images/hero.png'),
-        route: [
-          { id: 'A', label: 'Blackheath' },
-          { id: 'B', label: 'Mt Victoria' },
-        ],
-      },
-      {
-        id: 'scenic-drive',
-        title: 'Blue Mountains Scenic Drive',
-        subtitle: 'Wentworth Falls, Leura, Katoomba',
-        image: require('@/assets/images/hero.png'),
-        route: [
-          { id: 'A', label: 'Wentworth Falls' },
-          { id: 'B', label: 'Leura' },
-          { id: 'C', label: 'Katoomba' },
-        ],
-      },
-      {
-        id: 'northern-villages',
-        title: 'Mt Wilson & Mt Tomah',
-        subtitle: 'Historic gardens, cool-climate villages & rainforest walks',
-        image: require('@/assets/images/hero.png'),
-        route: [
-          { id: 'A', label: 'Mt Wilson' },
-          { id: 'B', label: 'Mt Tomah' },
-        ],
-      },
-    ],
-  },
-};
+export async function fetchRoadTrips(): Promise<RoadTrip[]> {
+  const response = await fetch(`${API_BASE_URL}/api/roadtrips/`);
+
+  if (!response.ok) {
+    throw new Error(`Failed to load road trips (status ${response.status})`);
+  }
+
+  return response.json();
+}
+
+// Turns a road trip's name into the same slug format used for selectedRegionId
+// on the FE (e.g. "Blue Mountains" -> "blue-mountains"), so we can match a
+// RoadTrip row to the region the user tapped on the sub-map.
+export function slugifyRegionName(name: string): string {
+  return name.trim().toLowerCase().replace(/\s+/g, '-');
+}
