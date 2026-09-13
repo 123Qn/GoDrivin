@@ -4,8 +4,8 @@ import { useRouter, useLocalSearchParams } from 'expo-router';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { fetchRoadTrips, slugifyRegionName, RoadTrip } from '@/services/adventureStages';
-import NswTourismRegionsMap from '@/components/NswTourismRegionsMap';
-import SaTourismRegionsMap from '@/components/SaTourismRegionsMap';
+import NswTourismRegionsMap from '@/components/maps/NswTourismRegionsMap';
+import SaTourismRegionsMap from '@/components/maps/SaTourismRegionsMap';
 
 
 const HERO_IMAGE = require('@/assets/images/hero.png');
