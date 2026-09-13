@@ -1,7 +1,9 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { View, Text } from 'react-native';
-import MapView, { Marker } from 'react-native-maps';
+import MapView, { Marker, Polyline } from 'react-native-maps';
 import { router } from 'expo-router';
+import { fetchRoutePolyline, type LatLng } from '@/services/adventureStages';
+
 
 // ---------------------------------------------------------------
 // File Test Only
@@ -31,6 +33,7 @@ const FAKE_MARKERS: FakeMarker[] = [
 
 export default function Map() {
   const [markers] = useState<FakeMarker[]>(FAKE_MARKERS);
+  const [routeCoords, setRouteCoords] = useState<LatLng[]>([]);
 
   function handleMarkerPress(marker: FakeMarker) {
     router.push({
@@ -41,6 +44,31 @@ export default function Map() {
       },
     });
   }
+
+  useEffect(() => {
+    let isMounted = true;
+
+    async function loadRoute() {
+      try {
+        const coords = await fetchRoutePolyline(
+          { latitude: FAKE_MARKERS[0].latitude, longitude: FAKE_MARKERS[0].longitude },
+          { latitude: FAKE_MARKERS[1].latitude, longitude: FAKE_MARKERS[1].longitude }
+        );
+        console.log('Route coords loaded:', coords.length, 'First:', coords[0], 'Last:', coords[coords.length - 1]);
+        if (isMounted) {
+          setRouteCoords(coords);
+        }
+      } catch (err) {
+        console.log('Failed to load route:', err);
+      }
+    }
+
+    loadRoute();
+
+    return () => {
+      isMounted = false;
+    };
+  }, []);
 
   return (
     <View className="flex-1">
@@ -65,8 +93,15 @@ export default function Map() {
             onPress={() => handleMarkerPress(marker)}
           />
         ))}
-      </MapView>
 
+        {routeCoords.length > 0 && (
+          <Polyline
+            coordinates={routeCoords}
+            strokeColor="#eecb05"
+            strokeWidth={4}
+          />
+        )}
+      </MapView>
     </View>
   );
 }

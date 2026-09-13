@@ -11,6 +11,7 @@ from rezdy.views import (
     rezdy_availability,
     RequestCheckoutSessionView,
     MarkBookingConfirmedView,
+    RoutePolylineView,
 )
 from authenticator.views import (
     GoogleLogin,
@@ -34,6 +35,7 @@ urlpatterns = [
 
     path("api/venues/", venues),
     path("api/roadtrips/", roadtrips),
+    path('api/route-polyline/', RoutePolylineView.as_view()),
 
     path("rezdy-Booking/checkout-session/", RequestCheckoutSessionView.as_view()),
     path("rezdy-Booking/mark-confirmed/", MarkBookingConfirmedView.as_view()),

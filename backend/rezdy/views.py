@@ -16,11 +16,12 @@ from rest_framework.views import APIView
 from rest_framework.response import Response
 
 from rest_framework.authentication import TokenAuthentication
-from rest_framework.permissions import IsAuthenticated
+from rest_framework.permissions import IsAuthenticated, AllowAny
 
 from datetime import datetime
 from django.utils import timezone
 from allauth.socialaccount.models import SocialAccount
+from django.conf import settings
 
 # Used to query all suppliers within a 25km radius
 def rezdy_test(request):
@@ -486,3 +487,29 @@ class MarkBookingConfirmedView(APIView):
         booking.save()
 
         return Response({"ok": True}, status=200)
+
+class RoutePolylineView(APIView): # API used for rendering the polyline.
+    authentication_classes = []  # no session auth needed for this endpoint
+    permission_classes = [AllowAny]
+
+    def post(self, request):
+        origin = request.data['origin']
+        destination = request.data['destination']
+
+        response = requests.post(
+            'https://routes.googleapis.com/directions/v2:computeRoutes',
+                headers={
+                    'Content-Type': 'application/json',
+                    'X-Goog-Api-Key': settings.GOOGLE_ROUTES_API_KEY,
+                    'X-Goog-FieldMask': 'routes.polyline.encodedPolyline',
+                },
+                json={
+                    'origin': {'location': {'latLng': origin}},
+                    'destination': {'location': {'latLng': destination}},
+                    'travelMode': 'DRIVE',
+                },
+            )
+        print('Google response:', response.status_code, response.text)
+
+
+        return JsonResponse(response.json())

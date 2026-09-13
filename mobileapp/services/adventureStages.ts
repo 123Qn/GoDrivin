@@ -1,3 +1,4 @@
+import polyline from '@mapbox/polyline';
 
 const API_BASE_URL = process.env.EXPO_PUBLIC_API_URL;
 
@@ -36,4 +37,32 @@ export async function fetchRoadTrips(): Promise<RoadTrip[]> {
 // RoadTrip row to the region the user tapped on the sub-map.
 export function slugifyRegionName(name: string): string {
   return name.trim().toLowerCase().replace(/\s+/g, '-');
+}
+
+export type LatLng = { latitude: number; longitude: number };
+
+export async function fetchRoutePolyline(
+  origin: LatLng,
+  destination: LatLng
+): Promise<{ latitude: number; longitude: number }[]> {
+  const response = await fetch(
+    `${process.env.EXPO_PUBLIC_API_URL}/api/route-polyline/`,
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ origin, destination }),
+    }
+  );
+
+  if (!response.ok) {
+     const errorText = await response.text();
+    console.log('Route fetch failed:', response.status, errorText); // add this
+    throw new Error(`Failed to fetch route (status ${response.status})`);
+  }
+
+  const data = await response.json();
+  const encoded = data.routes[0].polyline.encodedPolyline;
+
+  const decoded = polyline.decode(encoded);
+  return decoded.map(([latitude, longitude]) => ({ latitude, longitude }));
 }
