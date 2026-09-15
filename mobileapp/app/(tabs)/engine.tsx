@@ -1,7 +1,8 @@
 import { useState, useRef } from 'react';
 import { View, Text, TouchableOpacity, ActivityIndicator, Alert } from 'react-native';
 import { WebView, WebViewNavigation } from 'react-native-webview';
-import { useLocalSearchParams, Stack } from 'expo-router';
+import { useLocalSearchParams, Stack, router } from 'expo-router';
+import { Ionicons } from '@expo/vector-icons';
 import { useAuth } from '@/context/AuthContext';
 import { API_BASE_URL } from '@/lib/apiconfig';
 
@@ -82,8 +83,20 @@ export default function Engine() {
         body: JSON.stringify({ orderNumber }),
       });
     } catch (error) {
-
       console.error('mark-confirmed error:', error);
+    } finally {
+      {/*Navigate back to map*/ }
+
+      Alert.alert(
+        'Booking confirmed!',
+        'Your booking was successful. Taking you back to the map.',
+        [
+          {
+            text: 'OK',
+            onPress: () => router.replace('/(tabs)/map'),
+          },
+        ]
+      );
     }
   }
 
@@ -102,10 +115,32 @@ export default function Engine() {
 
   const screenTitle = checkoutUrl ? 'Booking via Rezdy' : name ?? 'Booking';
 
+  const screenHeaderOptions = {
+    headerShown: true,
+    headerTitle: screenTitle,
+    headerStyle: { backgroundColor: '#0B2E5C' },
+    headerTintColor: '#fff',
+    headerTitleAlign: 'center' as const,
+    headerTitleStyle: {
+      fontFamily: 'CenturyGothic-Bold',
+      fontSize: 18,
+    },
+    headerShadowVisible: false,
+    headerLeft: () => (
+      <TouchableOpacity
+        onPress={() => router.back()}
+        style={{ flexDirection: 'row', alignItems: 'center', paddingHorizontal: 8 }}
+      >
+        <Ionicons name="arrow-back" size={20} color="#fff" />
+        <Text className="font-gothic-bold text-white text-base ml-1">Back</Text>
+      </TouchableOpacity>
+    ),
+  };
+
   if (checkoutUrl) {
     return (
       <View className="flex-1">
-        <Stack.Screen options={{ title: screenTitle }} />
+        <Stack.Screen options={screenHeaderOptions} />
         <WebView
           source={{ uri: checkoutUrl }}
           startInLoadingState
@@ -122,7 +157,7 @@ export default function Engine() {
 
   return (
     <View className="flex-1 items-center justify-center bg-white px-6">
-      <Stack.Screen options={{ title: screenTitle }} />
+      <Stack.Screen options={screenHeaderOptions} />
 
       <Text className="font-gothic-bold text-xl text-[#0B2E5C] mb-2 text-center">
         {name ?? 'Ready to book'}

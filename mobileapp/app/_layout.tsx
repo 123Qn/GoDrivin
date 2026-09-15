@@ -2,8 +2,10 @@ import '../global.css';
 import { useEffect } from 'react';
 import { Stack, useRouter, useSegments, useGlobalSearchParams } from 'expo-router';
 import { ActivityIndicator, Platform, View } from 'react-native';
+import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { useFonts } from 'expo-font';
 import { AuthProvider, useAuth } from '../context/AuthContext';
+import { TripProvider } from '../context/TripContext';
 import { GoogleSignin } from '@react-native-google-signin/google-signin';
 import { GOOGLE_WEB_CLIENT_ID, GOOGLE_IOS_CLIENT_ID } from '../lib/googleAuthConfig';
 
@@ -21,10 +23,8 @@ function NavigationGuard() {
     const isAuthenticated = !!userToken || isGuest;
 
     if (!isAuthenticated && inTabsGroup) {
-
       router.replace({ pathname: '/login', params: {} });
     } else if (!!userToken && segments[0] === 'login') {
-
       if (redirect) {
         router.replace(redirect);
       } else {
@@ -72,8 +72,12 @@ export default function RootLayout() {
   }
 
   return (
-    <AuthProvider>
-      <NavigationGuard />
-    </AuthProvider>
+    <SafeAreaProvider>
+      <TripProvider>
+        <AuthProvider>
+          <NavigationGuard />
+        </AuthProvider>
+      </TripProvider>
+    </SafeAreaProvider>
   );
 }

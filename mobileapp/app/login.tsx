@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { View, Text, TouchableOpacity, Alert, Platform, ImageBackground, Image } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import * as Google from 'expo-auth-session/providers/google';
 import * as WebBrowser from 'expo-web-browser';
@@ -19,6 +20,7 @@ export default function LoginScreen() {
   const router = useRouter();
   const { redirect } = useLocalSearchParams<{ redirect?: string }>();
   const [isSigningIn, setIsSigningIn] = useState(false);
+  const insets = useSafeAreaInsets();
 
   const stopIosOverlay = () => {
     if (Platform.OS === 'ios') {
@@ -182,7 +184,7 @@ export default function LoginScreen() {
       );
     }
   };
-  
+
 
   const handleLogin = async () => {
     if (Platform.OS === 'web') {
@@ -216,15 +218,16 @@ export default function LoginScreen() {
         <View className="absolute inset-0 bg-white/90 z-10" pointerEvents="none" />
       )}
 
-      <View className="items-center pt-12">
+      {/* Logo */}
+      <View className="items-center" style={{ paddingTop: insets.top + 100 }}>
         <Image
           source={require('../assets/images/godrivinLogo.jpg')}
-          className="w-[130px] h-[130px] top-[150px]"
+          className="w-[130px] h-[130px]"
           resizeMode="contain"
         />
       </View>
 
-      <View className="flex-1 items-center justify-center px-6">
+      <View className="items-center px-6" style={{ marginTop: 20 }}>
         <Text
           className="font-gothic-bold text-white text-2xl text-center"
           style={{ lineHeight: 40 }}
@@ -233,21 +236,32 @@ export default function LoginScreen() {
         </Text>
       </View>
 
-      <View className="bg-white/90 rounded-t-[28px] pt-6 pb-10 px-6 items-center">
+      <View className="flex-1" />
+
+      <View
+        className="bg-white/90 rounded-t-[28px] pt-6 px-6 items-center"
+        style={{ paddingBottom: insets.bottom + 24 }}
+      >
         <Text
           className="font-gothic text-[15px] font-semibold text-gray-800 mb-4"
           style={{ lineHeight: 22 }}
         >
-          Login With Third-Party Account
+          Welcome Back!
         </Text>
 
         <TouchableOpacity
           disabled={!isRequestReady}
-          className={`w-14 h-14 rounded-full bg-white justify-center items-center mb-6 shadow-md ${!isRequestReady ? 'opacity-50' : ''
+          className={`bg-[#F4B400] py-3.5 px-10 rounded-3xl w-full flex-row justify-center items-center mb-4 ${!isRequestReady ? 'opacity-50' : ''
             }`}
           onPress={handleLogin}
         >
-          <MaterialCommunityIcons name="google" size={28} color="#EA4335" />
+          <MaterialCommunityIcons name="google" size={20} color="#333" style={{ marginRight: 8 }} />
+          <Text
+            className="font-gothic-bold text-gray-800 text-base"
+            style={{ lineHeight: 22 }}
+          >
+            Sign in with Google
+          </Text>
         </TouchableOpacity>
 
         <TouchableOpacity

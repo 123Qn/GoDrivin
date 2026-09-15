@@ -1,15 +1,14 @@
 import { useEffect, useState, type ReactElement } from 'react';
-import { View, Text, TouchableOpacity, ScrollView, ActivityIndicator, Image } from 'react-native';
+import { View, Text, TouchableOpacity, ScrollView, ActivityIndicator, Image, Switch } from 'react-native';
 import { useRouter, useLocalSearchParams } from 'expo-router';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { fetchRoadTrips, slugifyRegionName, RoadTrip } from '@/services/adventureStages';
 import NswTourismRegionsMap from '@/components/maps/NswTourismRegionsMap';
 import SaTourismRegionsMap from '@/components/maps/SaTourismRegionsMap';
-
+import { useTrip } from '@/context/TripContext';
 
 const HERO_IMAGE = require('@/assets/images/hero.png');
-
 
 const STAGE_ID_SA = 4;
 const STAGE_ID_NSW = 5;
@@ -21,7 +20,6 @@ type StageConfig = {
   defaultRegionId: string;
   defaultRegionLabel: string;
 };
-
 
 const STAGE_CONFIG: Record<number, StageConfig> = {
   [STAGE_ID_NSW]: {
@@ -39,6 +37,7 @@ const STAGE_CONFIG: Record<number, StageConfig> = {
 export default function AdventureDetail() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
+  const { startTrip } = useTrip();
   const { stageId, label } = useLocalSearchParams<{ stageId?: string; label?: string }>();
 
   const numericStageId = stageId ? Number(stageId) : null;
@@ -97,20 +96,49 @@ export default function AdventureDetail() {
       ? roadTrips.find((trip) => slugifyRegionName(trip.region) === selectedRegionId) ?? null
       : null;
 
+  // track enable points
+  const [enabledPoiNames, setEnabledPoiNames] = useState<Set<string>>(new Set());
+
+  useEffect(() => {
+    if (selectedTrip) {
+      setEnabledPoiNames(new Set(selectedTrip.pointsOfInterest.map((p) => p.name)));
+    } else {
+      setEnabledPoiNames(new Set());
+    }
+  }, [selectedTrip]);
+
+  const togglePoiEnabled = (name: string) => {
+    setEnabledPoiNames((current) => {
+      const next = new Set(current);
+      if (next.has(name)) {
+        next.delete(name);
+      } else {
+        next.add(name);
+      }
+      return next;
+    });
+  };
+
   const handleStart = () => {
     if (!selectedTrip) return;
 
-    const points = selectedTrip.pointsOfInterest.map((point) => ({
-      name: point.name,
-      latitude: point.latitude,
-      longitude: point.longitude,
-    }));
+    startTrip();
+
+    const points = selectedTrip.pointsOfInterest
+      .filter((point) => enabledPoiNames.has(point.name))
+      .map((point) => ({
+        name: point.name,
+        latitude: point.latitude,
+        longitude: point.longitude,
+      }));
 
     router.navigate({
       pathname: '/(tabs)/map',
       params: {
         tripName: selectedTrip.name,
         points: JSON.stringify(points),
+        stageId: stageId ?? '',        
+      label: selectedRegionLabel,   
       },
     });
   };
@@ -125,11 +153,14 @@ export default function AdventureDetail() {
 
   const underDevelopmentTitle = hasSubMap ? selectedRegionLabel : (label ?? 'This region');
 
+  const enabledCount = enabledPoiNames.size;
+  const noPointsSelected = enabledCount === 0;
+
   return (
     <View className="flex-1 bg-white">
       {/* Header */}
       <View className="bg-[#0B2E5C] pt-14 pb-4 px-4 flex-row items-center">
-        <TouchableOpacity onPress={() => router.back()} className="w-16 z-10">
+        <TouchableOpacity onPress={() => router.navigate('/(tabs)/adventure')} className="w-16 z-10">
           <Text className="font-gothic text-white text-base">Back</Text>
         </TouchableOpacity>
         <Text
@@ -144,7 +175,6 @@ export default function AdventureDetail() {
         className="flex-1"
         contentContainerStyle={{ paddingBottom: insets.bottom + 24 }}
       >
-        {/* Render whichever state's interactive sub-map matches this stageId */}
         {hasSubMap && stageConfig && (
           <>
             <View className="items-center mt-4 px-6" style={{ height: 260 }}>
@@ -194,7 +224,9 @@ export default function AdventureDetail() {
 
               <TouchableOpacity
                 onPress={handleStart}
-                className="bg-[#F4700A] rounded-full px-4 py-2 flex-row items-center"
+                disabled={noPointsSelected}
+                className={`rounded-full px-4 py-2 flex-row items-center ${noPointsSelected ? 'bg-gray-300' : 'bg-[#F4700A]'
+                  }`}
               >
                 <MaterialCommunityIcons name="compass-outline" size={16} color="#FFFFFF" />
                 <Text className="font-gothic-bold text-xs text-white ml-1">
@@ -203,37 +235,58 @@ export default function AdventureDetail() {
               </TouchableOpacity>
             </View>
 
+            {noPointsSelected && (
+              <Text className="font-gothic text-xs text-red-400 px-5 -mt-2 mb-3">
+                Turn on at least one point to start the trip.
+              </Text>
+            )}
+
             {/* Point of interest list */}
             <View className="px-5">
               {selectedTrip!.pointsOfInterest.map((point, index) => {
                 const isExpanded = expandedPoiName === point.name;
                 const isLast = index === selectedTrip!.pointsOfInterest.length - 1;
+                const isEnabled = enabledPoiNames.has(point.name);
 
                 return (
                   <View
                     key={point.name}
                     className={isLast ? '' : 'border-b border-gray-100'}
                   >
-                    <TouchableOpacity
-                      onPress={() => togglePoi(point.name)}
-                      className="flex-row items-center py-3"
-                    >
-                      <View className="w-7 h-7 rounded-full bg-[#0B2E5C]/10 items-center justify-center mr-3">
-                        <Text className="font-gothic-bold text-xs text-[#0B2E5C]">
-                          {index + 1}
+                    <View className="flex-row items-center py-3">
+                      <TouchableOpacity
+                        onPress={() => togglePoi(point.name)}
+                        className="flex-row items-center flex-1"
+                      >
+                        <View className="w-7 h-7 rounded-full bg-[#0B2E5C]/10 items-center justify-center mr-3">
+                          <Text className="font-gothic-bold text-xs text-[#0B2E5C]">
+                            {index + 1}
+                          </Text>
+                        </View>
+
+                        <Text
+                          className={`font-gothic text-sm flex-1 pr-2 ${isEnabled ? 'text-[#0B2E5C]' : 'text-gray-300'
+                            }`}
+                        >
+                          {point.name}
                         </Text>
-                      </View>
 
-                      <Text className="font-gothic text-sm text-[#0B2E5C] flex-1 pr-2">
-                        {point.name}
-                      </Text>
+                        <MaterialCommunityIcons
+                          name={isExpanded ? 'chevron-up' : 'chevron-down'}
+                          size={18}
+                          color="#9CA3AF"
+                        />
+                      </TouchableOpacity>
 
-                      <MaterialCommunityIcons
-                        name={isExpanded ? 'chevron-up' : 'chevron-down'}
-                        size={18}
-                        color="#9CA3AF"
+                      {/* On/Off toggle:*/}
+                      <Switch
+                        value={isEnabled}
+                        onValueChange={() => togglePoiEnabled(point.name)}
+                        trackColor={{ false: '#E5E7EB', true: '#F4700A' }}
+                        thumbColor="#ffffff"
+                        style={{ marginLeft: 8 }}
                       />
-                    </TouchableOpacity>
+                    </View>
 
                     {isExpanded && (
                       <View className="pl-10 pb-4">

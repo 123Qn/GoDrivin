@@ -2,6 +2,7 @@ import React, { createContext, useContext, useState, useEffect } from 'react';
 import { Platform } from 'react-native';
 import * as SecureStore from 'expo-secure-store';
 import { AUTH_VERIFY_URL } from '@/lib/apiconfig';
+import { useTrip } from './TripContext';
 
 const TOKEN_KEY = 'userToken';
 const USER_INFO_KEY = 'userInfo';
@@ -27,13 +28,13 @@ type AuthContextType = {
 const AuthContext = createContext<AuthContextType>({
   userToken: null,
   userInfo: null,
-  setToken: () => {},
-  setUserInfo: () => {},
+  setToken: () => { },
+  setUserInfo: () => { },
   isLoading: true,
   isGuest: false,
-  continueAsGuest: () => {},
-  logout: () => {},
-  requireAuth: () => {},
+  continueAsGuest: () => { },
+  logout: () => { },
+  requireAuth: () => { },
 });
 
 export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
@@ -41,6 +42,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
   const [userInfo, setUserInfoState] = useState<UserInfo | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [isGuest, setIsGuest] = useState(false);
+  const { resetTrip } = useTrip();
 
   useEffect(() => {
     const loadToken = async () => {
@@ -134,7 +136,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
       SecureStore.deleteItemAsync(TOKEN_KEY).catch((error) =>
         console.error('Failed to remove token:', error)
       );
-      SecureStore.deleteItemAsync(USER_INFO_KEY).catch(() => {});
+      SecureStore.deleteItemAsync(USER_INFO_KEY).catch(() => { });
     }
   };
 
@@ -155,7 +157,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
         console.error('Failed to save user info:', error)
       );
     } else {
-      SecureStore.deleteItemAsync(USER_INFO_KEY).catch(() => {});
+      SecureStore.deleteItemAsync(USER_INFO_KEY).catch(() => { });
     }
   };
 
@@ -167,6 +169,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
   const logout = () => {
     setIsGuest(false);
     setToken(null);
+    resetTrip(); {/**Back to 3 button after logout/close app */ }
   };
 
   const requireAuth = (onAuthenticated: () => void, onNeedsLogin?: () => void) => {
