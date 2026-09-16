@@ -9,30 +9,15 @@ import {
 } from '@googlemaps/react-native-navigation-sdk';
 
 
-export default function BasicScreenTemplate() {
+export default function navigationMap() {
 
 
     return (
-        <NavigationProvider
-            termsAndConditionsDialogOptions={{
-                title: 'Terms and Conditions',
-                companyName: 'Your Company Name',
-                showOnlyDisclaimer: false,
-                uiParams: { // Optional UI customization
-                backgroundColor: '#FFFFFF',
-                titleColor: 'rgba(0,0,0,1)',
-                },
-            }}
-            taskRemovedBehavior={TaskRemovedBehavior.CONTINUE_SERVICE}
-        >
-            {/* Add your application components here */}
-            <SafeAreaView>
-                <Text>Turn-by-turn Nagivation Map.</Text>
-            </SafeAreaView>
-            
 
-        </NavigationProvider>
-
+        <SafeAreaView>
+            <Text>Turn-by-turn Nagivation Map.</Text>
+        </SafeAreaView>
+        
         
     );
 }

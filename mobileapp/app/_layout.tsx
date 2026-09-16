@@ -9,6 +9,12 @@ import { TripProvider } from '../context/TripContext';
 import { GoogleSignin } from '@react-native-google-signin/google-signin';
 import { GOOGLE_WEB_CLIENT_ID, GOOGLE_IOS_CLIENT_ID } from '../lib/googleAuthConfig';
 
+import {
+  NavigationProvider,
+  TaskRemovedBehavior,
+} from '@googlemaps/react-native-navigation-sdk';
+
+
 function NavigationGuard() {
   const { userToken, isLoading, isGuest } = useAuth();
   const segments = useSegments();
@@ -73,11 +79,26 @@ export default function RootLayout() {
 
   return (
     <SafeAreaProvider>
-      <TripProvider>
-        <AuthProvider>
-          <NavigationGuard />
-        </AuthProvider>
-      </TripProvider>
+      <NavigationProvider
+        termsAndConditionsDialogOptions={{
+          title: 'Terms and Conditions',
+          companyName: 'Your Company Name',
+          showOnlyDisclaimer: false,
+          uiParams: {
+            backgroundColor: '#FFFFFF',
+            titleColor: 'rgba(0,0,0,1)',
+          },
+        }}
+        taskRemovedBehavior={TaskRemovedBehavior.CONTINUE_SERVICE}
+      >
+
+        <TripProvider>
+          <AuthProvider>
+            <NavigationGuard />
+          </AuthProvider>
+        </TripProvider>
+        
+      </NavigationProvider>
     </SafeAreaProvider>
   );
 }
