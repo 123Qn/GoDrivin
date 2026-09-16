@@ -86,7 +86,7 @@ export default function RootLayout() {
           showOnlyDisclaimer: false,
           uiParams: {
             backgroundColor: '#FFFFFF',
-            titleColor: 'rgba(0,0,0,1)',
+            titleColor: 'rgba(18,54,93,1)',
           },
         }}
         taskRemovedBehavior={TaskRemovedBehavior.CONTINUE_SERVICE}
