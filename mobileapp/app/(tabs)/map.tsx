@@ -1,11 +1,14 @@
 import { useEffect, useMemo, useState } from 'react';
 import { View, Text, TouchableOpacity } from 'react-native';
-import MapView, { Marker, Polyline } from 'react-native-maps';
+import {
+  MapView,
+  type MapViewController,
+  type Marker,
+} from '@googlemaps/react-native-navigation-sdk';
 import { router, useLocalSearchParams } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { fetchRoutePolyline, type LatLng } from '@/services/adventureStages';
-
 
 // ---------------------------------------------------------------
 // File Test Only
@@ -33,7 +36,7 @@ const FAKE_MARKERS: FakeMarker[] = [
   },
 ];
 
-// Points coming from Adventure 
+// Points coming from Adventure
 type IncomingPoint = {
   name: string;
   latitude: number;
@@ -42,6 +45,7 @@ type IncomingPoint = {
 
 export default function Map() {
   const insets = useSafeAreaInsets();
+
   const { tripName, points, stageId, label } = useLocalSearchParams<{
     tripName?: string;
     points?: string;
@@ -49,12 +53,22 @@ export default function Map() {
     label?: string;
   }>();
 
+  const [mapViewController, setMapViewController] =
+    useState<MapViewController | null>(null);
+
+  const [mapReady, setMapReady] = useState(false);  
+
   // Parse the points param into a real coordinate array
   const incomingPoints: IncomingPoint[] = useMemo(() => {
     if (!points) return [];
+
     try {
       const parsed = JSON.parse(points);
-      if (Array.isArray(parsed)) return parsed;
+
+      if (Array.isArray(parsed)) {
+        return parsed;
+      }
+
       return [];
     } catch (err) {
       console.log('Failed to parse points param:', err);
@@ -69,15 +83,14 @@ export default function Map() {
 
   function handleMarkerPress(marker: FakeMarker) {
     router.push({
-    pathname: '/booking',
-    params: {
-      productCode: marker.productCode,
-      name: marker.name,
-      // when you rewrite please add stage so booking can recieve and make the back button on booking work :)
-      tripName: tripName ?? '',
-      points: points ?? '',
-      stageId: stageId ?? '',
-      label: label ?? '',
+      pathname: '/booking',
+      params: {
+        productCode: marker.productCode,
+        name: marker.name,
+        tripName: tripName ?? '',
+        points: points ?? '',
+        stageId: stageId ?? '',
+        label: label ?? '',
       },
     });
   }
@@ -86,27 +99,49 @@ export default function Map() {
   function handleBackToAdventure() {
     router.navigate({
       pathname: '/adventureDetail',
-      params: { stageId, label },
+      params: {
+        stageId,
+        label,
+      },
     });
   }
 
+  // Load route from Google Routes API
   useEffect(() => {
     let isMounted = true;
 
     async function loadRoute() {
+      const routePoints =
+        incomingPoints.length >= 2 ? incomingPoints : FAKE_MARKERS;
 
-      const routePoints = incomingPoints.length >= 2 ? incomingPoints : FAKE_MARKERS;
-      if (routePoints.length < 2) return;
+      if (routePoints.length < 2) {
+        return;
+      }
 
       try {
         const start = routePoints[0];
         const end = routePoints[routePoints.length - 1];
 
         const coords = await fetchRoutePolyline(
-          { latitude: start.latitude, longitude: start.longitude },
-          { latitude: end.latitude, longitude: end.longitude }
+          {
+            latitude: start.latitude,
+            longitude: start.longitude,
+          },
+          {
+            latitude: end.latitude,
+            longitude: end.longitude,
+          }
         );
-        console.log('Route coords loaded:', coords.length, 'First:', coords[0], 'Last:', coords[coords.length - 1]);
+
+        console.log(
+          'Route coords loaded:',
+          coords.length,
+          'First:',
+          coords[0],
+          'Last:',
+          coords[coords.length - 1]
+        );
+
         if (isMounted) {
           setRouteCoords(coords);
         }
@@ -122,54 +157,111 @@ export default function Map() {
     };
   }, [incomingPoints]);
 
+  // Add markers and route to the Google Navigation SDK MapView.
+  useEffect(() => {
+    if (!mapViewController || !mapReady) {
+      return;
+    }
+
+    const controller = mapViewController;
+
+    async function populateMap() {
+      try {
+        controller.clearMapView();
+
+        // Fake/bookable markers
+        for (let index = 0; index < markers.length; index++) {
+          const marker = markers[index];
+
+          await controller.addMarker({
+            id: `fake-${index}`,
+            position: {
+              lat: marker.latitude,
+              lng: marker.longitude,
+            },
+            title: marker.name,
+          });
+        }
+
+        // Adventure points
+        for (let index = 0; index < incomingPoints.length; index++) {
+          const point = incomingPoints[index];
+
+          await controller.addMarker({
+            id: `incoming-${index}`,
+            position: {
+              lat: point.latitude,
+              lng: point.longitude,
+            },
+            title: point.name,
+          });
+        }
+
+        // Route polyline
+        if (routeCoords.length > 0) {
+          await controller.addPolyline({
+            id: 'route',
+            points: routeCoords.map((coordinate) => ({
+              lat: coordinate.latitude,
+              lng: coordinate.longitude,
+            })),
+            color: '#eecb05',
+            width: 4,
+          });
+        }
+      } catch (err) {
+        console.log('Failed to populate map:', err);
+      }
+    }
+
+    populateMap();
+  }, [
+    mapViewController,
+    mapReady,
+    markers,
+    incomingPoints,
+    routeCoords,
+  ]);
+
+  function handleMapMarkerPress(marker: Marker) {
+    const markerId = marker.id;
+
+    // Only the fake/bookable markers should open the booking screen.
+    if (!markerId?.startsWith('fake-')) {
+      return;
+    }
+
+    const index = Number(markerId.replace('fake-', ''));
+    const selectedMarker = markers[index];
+
+    if (selectedMarker) {
+      handleMarkerPress(selectedMarker);
+    }
+  }
+
   return (
     <View className="flex-1">
       <MapView
         style={{ flex: 1 }}
-        initialRegion={{
-          latitude: -33.8688,
-          longitude: 151.2093,
-          latitudeDelta: 0.3,
-          longitudeDelta: 0.3,
+        initialCameraPosition={{
+          target: {
+            lat: -33.8688,
+            lng: 151.2093,
+          },
+          zoom: 10,
         }}
-      >
-        {/* Fake markers: blue */}
-        {markers.map((marker, index) => (
-          <Marker
-            key={`fake-${index}`}
-            coordinate={{
-              latitude: marker.latitude,
-              longitude: marker.longitude,
-            }}
-            title={marker.name}
-            pinColor="blue"
-            onPress={() => handleMarkerPress(marker)}
-          />
-        ))}
+        onMapViewControllerCreated={(controller) => {
+          console.log('MapViewController created');
+          setMapViewController(controller);
+        }}
+        onMapReady={() => {
+          console.log('Map is ready');
+          setMapReady(true);
+        }}
+        onMarkerClick={handleMapMarkerPress}
+      />
 
-        {/* Incoming points from Adventure: red */}
-        {incomingPoints.map((point, index) => (
-          <Marker
-            key={`incoming-${index}`}
-            coordinate={{
-              latitude: point.latitude,
-              longitude: point.longitude,
-            }}
-            title={point.name}
-            pinColor="red"
-          />
-        ))}
-
-        {routeCoords.length > 0 && (
-          <Polyline
-            coordinates={routeCoords}
-            strokeColor="#eecb05"
-            strokeWidth={4}
-          />
-        )}
-      </MapView>
-
-      {/* Floating back button, top-left, returns to Adventure with the same stageId/label */}
+      {/* Floating back button */}
       <TouchableOpacity
         onPress={handleBackToAdventure}
         style={{
@@ -189,7 +281,11 @@ export default function Map() {
           elevation: 4,
         }}
       >
-        <Ionicons name="arrow-back" size={22} color="#0B2E5C" />
+        <Ionicons
+          name="arrow-back"
+          size={22}
+          color="#0B2E5C"
+        />
       </TouchableOpacity>
 
       {/* Trip name pill next to the back button */}
@@ -212,7 +308,10 @@ export default function Map() {
             elevation: 4,
           }}
         >
-          <Text className="font-gothic-bold text-[#0B2E5C] text-sm" numberOfLines={1}>
+          <Text
+            className="font-gothic-bold text-[#0B2E5C] text-sm"
+            numberOfLines={1}
+          >
             {tripName}
           </Text>
         </View>
