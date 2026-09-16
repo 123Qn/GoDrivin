@@ -1,6 +1,9 @@
 import {Text, View, TextInput, TouchableOpacity, ScrollView } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import React, { useCallback, useEffect, useState } from 'react';
+import { Platform } from 'react-native';
+import { request, PERMISSIONS, RESULTS } from 'react-native-permissions';
+import { Snackbar } from 'react-native-snackbar';
 
 import {
   NavigationView,
@@ -16,50 +19,82 @@ import {
 
 export default function navigationMap() {
 
-    const { navigationController,
-            removeAllListeners,
-            setOnArrival,
-            setOnRouteChanged,
-            setOnNavigationReady,
+    const [mapViewController, setMapViewController] = useState<MapViewController | null>(null);
+    const [navigationViewController, setNavigationViewController] = useState<NavigationViewController | null>(null);
+
+    const [hasLocation, setHasLocation] = useState(false);
+    const [arePermissionsApproved, setArePermissionsApproved] = useState(false);
+
+    const { 
+        navigationController,
+        removeAllListeners,
+        setOnArrival,
+        setOnRouteChanged,
+        setOnNavigationReady,
+        setOnLocationChanged,
      } = useNavigation();
 
+
+    // Define permission request handler
+    const requestPermissions = async () => {
+        const permission = Platform.OS === 'android' 
+            ? PERMISSIONS.ANDROID.ACCESS_FINE_LOCATION 
+            : PERMISSIONS.IOS.LOCATION_WHEN_IN_USE;
+
+        const result = await request(permission);
+
+        if (result === RESULTS.GRANTED) {
+            setArePermissionsApproved(true);
+            return true;
+        } else {
+            Snackbar.show({
+                text: 'Location permissions are required to use navigation.',
+                duration: Snackbar.LENGTH_SHORT,
+            });
+            return false;
+        }
+    };
+
     // Initialise Navigation    ---------------------------------------------------
-
     const initializeNavigation = useCallback(async () => {
-    // First show Terms and Conditions dialog (uses options from NavigationProvider)
-    const termsAccepted = await navigationController.showTermsAndConditionsDialog();
+        const termsAccepted = await navigationController.showTermsAndConditionsDialog();
 
-    if (!termsAccepted) {
-        console.log('User declined terms');
-        return;
-    }
+        if (!termsAccepted) {
+            console.log('User declined terms');
+            return false;
+        }
 
-    // Initialize the navigation session and check the status
-    const status = await navigationController.init();
-    
-    switch (status) {
-        case NavigationSessionStatus.OK:
-        console.log('Navigation initialized successfully');
-        break;
-        case NavigationSessionStatus.NOT_AUTHORIZED:
-        console.error('API key not authorized');
-        break;
-        case NavigationSessionStatus.TERMS_NOT_ACCEPTED:
-        console.error('Terms not accepted');
-        break;
-        case NavigationSessionStatus.LOCATION_PERMISSION_MISSING:
-        console.error('Location permission required');
-        break;
-        case NavigationSessionStatus.NETWORK_ERROR:
-        console.error('Network error');
-        break;
-        default:
-        console.error('Unknown error:', status);
-    }
+        const status = await navigationController.init();
+
+        switch (status) {
+            case NavigationSessionStatus.OK:
+                console.log('Navigation initialized successfully');
+                return true;
+
+            case NavigationSessionStatus.NOT_AUTHORIZED:
+                console.error('API key not authorized');
+                break;
+
+            case NavigationSessionStatus.TERMS_NOT_ACCEPTED:
+                console.error('Terms not accepted');
+                break;
+
+            case NavigationSessionStatus.LOCATION_PERMISSION_MISSING:
+                console.error('Location permission required');
+                break;
+
+            case NavigationSessionStatus.NETWORK_ERROR:
+                console.error('Network error');
+                break;
+
+            default:
+                console.error('Unknown error:', status);
+        }
+
+        return false;
     }, [navigationController]);
 
     // Start Navigation    --------------------------------------------------------
-
     const startNavigation = useCallback(async () => {
         try {
             const waypoint = {
@@ -85,7 +120,14 @@ export default function navigationMap() {
                 { routingOptions, displayOptions }
             );
 
+            // Begin turn-by-turn guidance
             await navigationController.startGuidance();
+
+            // Simulate travelling along the route
+            navigationController.simulator.simulateLocationsAlongExistingRoute({
+                speedMultiplier: 5,
+            });
+
 
         } catch (error) {
             console.error('Error starting navigation', error);
@@ -93,7 +135,6 @@ export default function navigationMap() {
     }, [navigationController]);
 
     // Add Navigation Listeners
-
     useEffect(() => {
         setOnArrival((event: ArrivalEvent) => {
             if (event.isFinalDestination) {
@@ -108,6 +149,11 @@ export default function navigationMap() {
         setOnRouteChanged(() => console.log('Route changed'));
         setOnNavigationReady(() => console.log('Navigation ready'));
 
+        setOnLocationChanged((location) => {
+            console.log('Location:', location);
+            setHasLocation(true);
+        });
+
         // On cleanup, removeAllListeners() clears all at once.
         // Alternatively, clear individual listeners: setOnArrival(null)
         return () => removeAllListeners();
@@ -119,13 +165,49 @@ export default function navigationMap() {
         removeAllListeners,
     ]);
 
+    // Initialize the SDK and provide a fake location:
+    useEffect(() => {
+        const setupNavigation = async () => {
+
+            const hasPermission = await requestPermissions();
+            if (!hasPermission) return;
+
+            const initialized = await initializeNavigation();
+            if (!initialized) return;
+
+            // Fake starting location. 
+            navigationController.simulator.simulateLocation({
+                lat: -33.7125,
+                lng: 150.3119,
+            });
+        };
+
+        setupNavigation();
+    }, [initializeNavigation, navigationController]);
+
+
+
+
+
+    // Respond to hasLocation
+    useEffect(() => {
+        if (!hasLocation) {
+            return;
+        }
+
+        startNavigation();
+    }, [hasLocation, startNavigation]);
+
     return (
 
-        <SafeAreaView>
+        <SafeAreaView style={{ flex: 1 }}>
             <Text>Turn-by-turn Nagivation Map.</Text>
 
             <NavigationView
-                mapId="your-map-id-here" // Optional: Your map ID configured in Google Cloud Console
+                style={{ 
+                    flex: 1,
+                    height: '75%'
+                 }}
                 androidStylingOptions={{
                     primaryDayModeThemeColor: '#34eba8',
                     headerDistanceValueTextColor: '#76b5c5',
