@@ -122,8 +122,6 @@ export default function navigationMap() {
                 [waypoint],
                 { routingOptions, displayOptions }
             );
-            console.log('Route status:', routeStatus);
-
 
             // Check route status
             console.log('Route status:', routeStatus);
