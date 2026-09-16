@@ -9,6 +9,7 @@ import {
   NavigationView,
   useNavigation,
   NavigationSessionStatus,
+  RouteStatus,
   TravelMode,
   DisplayOptions,
   ArrivalEvent,
@@ -33,6 +34,7 @@ export default function navigationMap() {
         setOnRouteChanged,
         setOnNavigationReady,
         setOnLocationChanged,
+        setOnRawLocationChanged,
      } = useNavigation();
 
 
@@ -123,6 +125,14 @@ export default function navigationMap() {
             console.log('Route status:', routeStatus);
 
 
+            // Check route status
+            console.log('Route status:', routeStatus);
+            if (routeStatus !== RouteStatus.OK) {
+                console.error('Could not calculate route:', routeStatus);
+                return;
+            }
+
+
             // Begin turn-by-turn guidance
             console.log('Starting guidance');
             await navigationController.startGuidance();
@@ -168,6 +178,10 @@ export default function navigationMap() {
             setHasLocation(true);
         });
 
+        setOnRawLocationChanged((event) => {
+            console.log('RAW location:', event);
+        });
+
         // On cleanup, removeAllListeners() clears all at once.
         // Alternatively, clear individual listeners: setOnArrival(null)
         return () => removeAllListeners();
@@ -176,6 +190,8 @@ export default function navigationMap() {
         setOnArrival,
         setOnRouteChanged,
         setOnNavigationReady,
+        setOnLocationChanged,
+        setOnRawLocationChanged,
         removeAllListeners,
     ]);
 
@@ -189,8 +205,7 @@ export default function navigationMap() {
             if (!initialized) return;
 
             console.log('Starting location updates');
-
-            await navigationController.startUpdatingLocation();
+            navigationController.startUpdatingLocation();
 
             console.log('Setting simulated location');
 
@@ -198,16 +213,26 @@ export default function navigationMap() {
                 lat: -33.7125,
                 lng: 150.3119,
             });
+
+            // Give the native Navigation SDK a moment to accept the
+            // simulated location before calculating the route.
+            await new Promise(resolve => setTimeout(resolve, 1000));
+
+            console.log('Starting navigation directly');
+            await startNavigation();
         };
 
         setupNavigation();
-    }, [initializeNavigation, navigationController]);
-
-
+    }, [
+        initializeNavigation,
+        navigationController,
+        startNavigation,
+    ]);
 
 
 
     // Respond to hasLocation
+    /*
     useEffect(() => {
         if (!hasLocation) {
             return;
@@ -215,6 +240,7 @@ export default function navigationMap() {
 
         startNavigation();
     }, [hasLocation, startNavigation]);
+    */
 
     return (
 
