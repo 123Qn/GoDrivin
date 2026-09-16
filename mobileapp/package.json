@@ -14,8 +14,8 @@
     "lint": "expo lint"
   },
   "dependencies": {
-    "@mapbox/polyline": "^1.2.1",
     "@expo/vector-icons": "^15.0.3",
+    "@googlemaps/react-native-navigation-sdk": "^0.16.3",
     "@mapbox/polyline": "^1.2.1",
     "@react-native-google-signin/google-signin": "^16.1.4",
     "@react-navigation/bottom-tabs": "^7.4.0",

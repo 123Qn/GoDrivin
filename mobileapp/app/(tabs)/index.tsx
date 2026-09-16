@@ -14,6 +14,10 @@ export default function HomeScreen() {
     router.navigate('/(tabs)/adventure');
   };
 
+  const handleNavigationButton = () => {
+    router.navigate('../navigationMap');
+  };
+
   if (!fontsLoaded) {
     return (
       <View className="flex-1 justify-center items-center">
@@ -55,6 +59,17 @@ export default function HomeScreen() {
         <Text className="font-gothic text-lg">
           This is the MAIN content of the Home Screen
         </Text>
+      </View>
+
+      <View>
+           <TouchableOpacity
+            className="bg-[#F4B400] py-3 px-6 rounded-[20px]"
+            onPress={handleNavigationButton}
+          >
+            <Text className="font-gothic-bold text-[#222] text-[13px] tracking-[0.5px]">
+              Navigation SDK Map
+            </Text>
+          </TouchableOpacity>       
       </View>
     </View>
   );
