@@ -82,7 +82,7 @@ export default function RootLayout() {
       <NavigationProvider
         termsAndConditionsDialogOptions={{
           title: 'Terms and Conditions',
-          companyName: 'Your Company Name',
+          companyName: 'Go Drivin',
           showOnlyDisclaimer: false,
           uiParams: {
             backgroundColor: '#FFFFFF',

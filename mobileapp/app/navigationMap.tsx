@@ -14,6 +14,7 @@ import {
   ArrivalEvent,
   MapViewController,
   NavigationViewController,
+  CameraPerspective,
 } from '@googlemaps/react-native-navigation-sdk';
 
 
@@ -115,15 +116,28 @@ export default function navigationMap() {
                 showDestinationMarkers: true,
             };
 
-            await navigationController.setDestinations(
+            const routeStatus = await navigationController.setDestinations(
                 [waypoint],
                 { routingOptions, displayOptions }
             );
+            console.log('Route status:', routeStatus);
+
 
             // Begin turn-by-turn guidance
+            console.log('Starting guidance');
             await navigationController.startGuidance();
 
+            // Set up camera
+            if (navigationViewController) {
+                await navigationViewController.setNavigationUIEnabled(true);
+                await navigationViewController.setFollowingPerspective(
+                    CameraPerspective.TILTED
+                );
+            }
+
+
             // Simulate travelling along the route
+            console.log('Starting route simulation');
             navigationController.simulator.simulateLocationsAlongExistingRoute({
                 speedMultiplier: 5,
             });
@@ -132,7 +146,7 @@ export default function navigationMap() {
         } catch (error) {
             console.error('Error starting navigation', error);
         }
-    }, [navigationController]);
+    }, [navigationController, navigationViewController]);
 
     // Add Navigation Listeners
     useEffect(() => {
@@ -168,14 +182,18 @@ export default function navigationMap() {
     // Initialize the SDK and provide a fake location:
     useEffect(() => {
         const setupNavigation = async () => {
-
             const hasPermission = await requestPermissions();
             if (!hasPermission) return;
 
             const initialized = await initializeNavigation();
             if (!initialized) return;
 
-            // Fake starting location. 
+            console.log('Starting location updates');
+
+            await navigationController.startUpdatingLocation();
+
+            console.log('Setting simulated location');
+
             navigationController.simulator.simulateLocation({
                 lat: -33.7125,
                 lng: 150.3119,
