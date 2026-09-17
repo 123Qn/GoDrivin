@@ -18,6 +18,8 @@ import {
   MapViewController,
 } from '@googlemaps/react-native-navigation-sdk';
 
+const API_URL = process.env.EXPO_PUBLIC_API_URL;
+
 
 
 
@@ -35,6 +37,8 @@ export default function NavigationMap() {
     // for buttons controlling the simulation
     const [simulationStarted, setSimulationStarted] = useState(false);
     const [simulationPaused, setSimulationPaused] = useState(false);
+
+    const [venues, setVenues] = useState<Venue[]>([]);
     const [hotelMarkersVisible, setHotelMarkersVisible] = useState(false);
 
 
@@ -43,6 +47,42 @@ export default function NavigationMap() {
     // for back button
     const router = useRouter();
 
+
+    // Define the types for the venue data returned from DB
+    type Venue = {
+        name: string;
+        address: string;
+        phone: string;
+        latitude: number;
+        longitude: number;
+        originalPrice: number;
+        specialPrice: number;
+    };
+
+    // Get venues (hotels) from the database
+    useEffect(() => {
+        const loadVenues = async () => {
+            try {
+                const response = await fetch(
+                    `${API_URL}/api/venues/`
+                );
+
+                if (!response.ok) {
+                    throw new Error(`HTTP error: ${response.status}`);
+                }
+
+                const data: Venue[] = await response.json();
+
+                setVenues(data);
+
+                console.log('Venues loaded:', data);
+            } catch (error) {
+                console.error('Failed to load venues:', error);
+            }
+        };
+
+        loadVenues();
+    }, []);
 
     const { points, tripName } = useLocalSearchParams<{
         points?: string;
@@ -313,8 +353,8 @@ export default function NavigationMap() {
             // GPS location: Katoomba
             if (simulationEnabled && selectedPoints.length > 0) {
                 navigationController.simulator.simulateLocation({
-                    lat: -33.7125,  
-                    lng: 150.3119,
+                    lat: -33.7031,
+                    lng: 150.2907,
                 });
             }
 
@@ -371,15 +411,14 @@ export default function NavigationMap() {
 
         // GPS location: Katoomba
         navigationController.simulator.simulateLocation({
-            lat: -33.7125, 
-            lng: 150.3119,
+            lat: -33.7031,
+            lng: 150.2907,
         });
 
         setSimulationStarted(false);
         setSimulationPaused(false);
     };
 
-    // CHANGE THIS TO USE DATABASE 
     // Add markers to map on button press 
     const toggleHotelMarkers = async () => {
         if (!mapViewController) {
@@ -387,79 +426,34 @@ export default function NavigationMap() {
         }
 
         if (hotelMarkersVisible) {
-            // Remove the markers
-            mapViewController.removeMarker('hotel-1');
-            mapViewController.removeMarker('hotel-2');
-            mapViewController.removeMarker('hotel-3');
-            mapViewController.removeMarker('hotel-4');
-            mapViewController.removeMarker('hotel-5');
-            mapViewController.removeMarker('hotel-6');
+            // Remove all hotel markers
+            venues.forEach((venue) => {
+                mapViewController.removeMarker(venue.name);
+            });
 
             setHotelMarkersVisible(false);
-        } else {
-            // Add the markers
-            await mapViewController.addMarker({
-                id: 'hotel-1',
-                position: {
-                    lat: -33.729613,
-                    lng: 150.312062,
-                },
-                title: 'Mountain View Hotel',
-                snippet: '$119',
-            });
-
-            await mapViewController.addMarker({
-                id: 'hotel-2',
-                position: {
-                    lat: -33.728953,
-                    lng: 150.308938,
-                },
-                title: 'Blue Peak Inn',
-                snippet: '$483',
-            });
-
-            await mapViewController.addMarker({
-                id: 'hotel-3',
-                position: {
-                    lat: -33.722407,
-                    lng: 150.309011,
-                },
-                title: 'Green Valley Hotel',
-                snippet: '$113',
-            });
-
-            await mapViewController.addMarker({
-                id: 'hotel-4',
-                position: {
-                    lat: -33.713110,
-                    lng: 150.330030,
-                },
-                title: 'Katoomba Lodge',
-                snippet: '$206',
-            });
-
-            await mapViewController.addMarker({
-                id: 'hotel-5',
-                position: {
-                    lat: -33.713110,
-                    lng: 150.330030,
-                },
-                title: 'Lumina Hotel',
-                snippet: '$162',
-            });
-
-            await mapViewController.addMarker({
-                id: 'hotel-6',
-                position: {
-                    lat: -33.719337,
-                    lng: 150.328583,
-                },
-                title: 'Highview Hotel',
-                snippet: '$251',
-            });
-
-            setHotelMarkersVisible(true);
+            return;
         }
+
+        // Add all hotel markers
+        await Promise.all(
+            venues.map((venue) =>
+                mapViewController.addMarker({
+                    id: venue.name,
+
+                    position: {
+                        lat: venue.latitude,
+                        lng: venue.longitude,
+                    },
+
+                    title: venue.name,
+
+                    snippet: `$${venue.specialPrice}`,
+                })
+            )
+        );
+
+        setHotelMarkersVisible(true);
     };
 
 
