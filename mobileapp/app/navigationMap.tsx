@@ -3,7 +3,8 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useLocalSearchParams } from 'expo-router';
 import { request, PERMISSIONS, RESULTS } from 'react-native-permissions';
-import { Snackbar } from 'react-native-snackbar';
+import { Snackbar } from 'react-native-snackbar';   // need to fix?
+import { useRouter } from 'expo-router';
 
 import {
   NavigationView,
@@ -15,6 +16,9 @@ import {
   NavigationViewController,
   CameraPerspective,
 } from '@googlemaps/react-native-navigation-sdk';
+
+
+
 
 
 export default function NavigationMap() {
@@ -29,6 +33,10 @@ export default function NavigationMap() {
     // for buttons controlling the simulation
     const [simulationStarted, setSimulationStarted] = useState(false);
     const [simulationPaused, setSimulationPaused] = useState(false);
+
+    // for back button
+    const router = useRouter();
+
 
     const { points, tripName } = useLocalSearchParams<{
         points?: string;
@@ -369,12 +377,11 @@ export default function NavigationMap() {
     return (
 
         <SafeAreaView style={{ flex: 1 }}>
-            <Text>{tripName ? `${tripName} navigation` : 'Turn-by-turn navigation'}</Text>
 
             <NavigationView
                 style={{ 
                     flex: 1,
-                    height: '75%'
+                    height: '70%'
                  }}
                 androidStylingOptions={{
                     primaryDayModeThemeColor: '#34eba8',
@@ -390,6 +397,10 @@ export default function NavigationMap() {
                 onNavigationViewControllerCreated={setNavigationViewController}
             />
 
+            <Text style={{ color: '#12365D', fontWeight: 'bold', textAlign: 'center' }} >
+                {tripName}
+            </Text>
+
             <View
                 style={{
                     flexDirection: 'row',
@@ -397,6 +408,18 @@ export default function NavigationMap() {
                     padding: 10,
                 }}
             >
+
+                <TouchableOpacity 
+                    onPress={() => router.back()}
+                    style={{
+                        padding: 12,
+                        backgroundColor: '#FFBD00',
+                        borderRadius: 8,
+                    }}
+                >
+                    <Text style={{ color: '#12365D', fontWeight: 'bold' }} >Previous Page</Text>
+                </TouchableOpacity>
+
                 {!simulationStarted && (
                     <TouchableOpacity
                         onPress={startSimulation}
@@ -406,7 +429,7 @@ export default function NavigationMap() {
                             borderRadius: 8,
                         }}
                     >
-                        <Text>Start</Text>
+                        <Text style={{ color: '#12365D', fontWeight: 'bold' }} >Start</Text>
                     </TouchableOpacity>
                 )}
 
@@ -419,7 +442,7 @@ export default function NavigationMap() {
                             borderRadius: 8,
                         }}
                     >
-                        <Text style={{ color: '#12365D' }} >Pause</Text>
+                        <Text style={{ color: '#12365D', fontWeight: 'bold' }} >Pause</Text>
                     </TouchableOpacity>
                 )}
 
@@ -432,9 +455,10 @@ export default function NavigationMap() {
                             borderRadius: 8,
                         }}
                     >
-                        <Text style={{ color: '#12365D' }} >Resume</Text>
+                        <Text style={{ color: '#12365D', fontWeight: 'bold' }} >Resume</Text>
                     </TouchableOpacity>
                 )}
+
 
 
                 <TouchableOpacity
@@ -445,7 +469,7 @@ export default function NavigationMap() {
                         borderRadius: 8,
                     }}
                 >
-                    <Text style={{ color: '#12365D' }} >Reset</Text>
+                    <Text style={{ color: '#12365D', fontWeight: 'bold' }} >Reset</Text>
                 </TouchableOpacity>
 
 
