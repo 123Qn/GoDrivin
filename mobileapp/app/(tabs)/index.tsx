@@ -61,6 +61,7 @@ export default function HomeScreen() {
         </Text>
       </View>
 
+      {/*
       <View>
            <TouchableOpacity
             className="bg-[#F4B400] py-3 px-6 rounded-[20px]"
@@ -71,6 +72,7 @@ export default function HomeScreen() {
             </Text>
           </TouchableOpacity>       
       </View>
+      */}
     </View>
   );
 }
