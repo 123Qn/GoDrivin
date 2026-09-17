@@ -27,16 +27,16 @@ const SOCIAL_LINKS = [
 export default function Adventure() {
   const router = useRouter();
 
-const handleStagePress = (stageId: number) => {
-  const stage = STAGES.find(s => s.id === stageId);
-  router.push(`/adventureDetail?stageId=${stageId}&label=${encodeURIComponent(stage?.label ?? '')}`);
-};
+  const handleStagePress = (stageId: number) => {
+    const stage = STAGES.find(s => s.id === stageId);
+    router.push(`/adventureDetail?stageId=${stageId}&label=${encodeURIComponent(stage?.label ?? '')}`);
+  };
 
   const handleSocialPress = (url: string) => {
     console.log('Open social link:', url);
   };
 
- return (
+  return (
     <View className="flex-1">
       <View className="mt-3">
         <Text className="font-gothic text-2xl text-center mt-5 ">

@@ -1,48 +1,166 @@
-import { useState } from 'react';
-import { View, Text, Image, TouchableOpacity, ScrollView } from 'react-native';
+import { useEffect, useState, type ReactElement } from 'react';
+import { View, Text, TouchableOpacity, ScrollView, ActivityIndicator, Image, Switch } from 'react-native';
 import { useRouter, useLocalSearchParams } from 'expo-router';
-import { MaterialCommunityIcons, Ionicons } from '@expo/vector-icons';
-import { STAGE_DETAILS, PointOfInterest } from '@/data/adventureStages';
-import NswTourismRegionsMap from '@/components/NswTourismRegionsMap';
+import { MaterialCommunityIcons } from '@expo/vector-icons';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { fetchRoadTrips, slugifyRegionName, RoadTrip } from '@/services/adventureStages';
+import NswTourismRegionsMap from '@/components/maps/NswTourismRegionsMap';
+import SaTourismRegionsMap from '@/components/maps/SaTourismRegionsMap';
+import { useTrip } from '@/context/TripContext';
 
+const HERO_IMAGE = require('@/assets/images/hero.png');
 
-const NSW_STAGE_ID = 5;
+const STAGE_ID_SA = 4;
+const STAGE_ID_NSW = 5;
+
+type SubMapComponent = (props: { onRegionPress: (id: string, label: string) => void }) => ReactElement;
+
+type StageConfig = {
+  MapComponent: SubMapComponent;
+  defaultRegionId: string;
+  defaultRegionLabel: string;
+};
+
+const STAGE_CONFIG: Record<number, StageConfig> = {
+  [STAGE_ID_NSW]: {
+    MapComponent: NswTourismRegionsMap,
+    defaultRegionId: 'blue-mountains',
+    defaultRegionLabel: 'Blue Mountains',
+  },
+  [STAGE_ID_SA]: {
+    MapComponent: SaTourismRegionsMap,
+    defaultRegionId: 'adelaide',
+    defaultRegionLabel: 'Adelaide',
+  },
+};
 
 export default function AdventureDetail() {
   const router = useRouter();
+  const insets = useSafeAreaInsets();
+  const { startTrip } = useTrip();
   const { stageId, label } = useLocalSearchParams<{ stageId?: string; label?: string }>();
 
   const numericStageId = stageId ? Number(stageId) : null;
-  const isNswStage = numericStageId === NSW_STAGE_ID;
-  const detail = isNswStage ? STAGE_DETAILS[numericStageId!] : null;
+  const stageConfig = numericStageId !== null ? STAGE_CONFIG[numericStageId] : undefined;
+  const hasSubMap = !!stageConfig;
 
-  const [selectedRegionId, setSelectedRegionId] = useState<string>('blue-mountains');
-  const [selectedRegionLabel, setSelectedRegionLabel] = useState<string>('Blue Mountains');
+  const [roadTrips, setRoadTrips] = useState<RoadTrip[] | null>(null);
+  const [loadError, setLoadError] = useState<string | null>(null);
 
-  const handleStart = (point: PointOfInterest) => {
-    router.navigate('/(tabs)/map');
-    console.log('Start pressed for:', point.title, 'route:', point.route);//test only
+  useEffect(() => {
+    let isMounted = true;
+
+    async function loadRoadTrips() {
+      try {
+        const trips = await fetchRoadTrips();
+        if (isMounted) {
+          setRoadTrips(trips);
+        }
+      } catch (err) {
+        const message = err instanceof Error ? err.message : 'Failed to load trip data';
+        if (isMounted) {
+          setLoadError(message);
+        }
+      }
+    }
+
+    loadRoadTrips();
+
+    return () => {
+      isMounted = false;
+    };
+  }, []);
+
+  const [selectedRegionId, setSelectedRegionId] = useState<string>(
+    stageConfig?.defaultRegionId ?? ''
+  );
+  const [selectedRegionLabel, setSelectedRegionLabel] = useState<string>(
+    stageConfig?.defaultRegionLabel ?? ''
+  );
+
+  useEffect(() => {
+    if (stageConfig) {
+      setSelectedRegionId(stageConfig.defaultRegionId);
+      setSelectedRegionLabel(stageConfig.defaultRegionLabel);
+    }
+  }, [numericStageId]);
+
+  const [expandedPoiName, setExpandedPoiName] = useState<string | null>(null);
+
+  const togglePoi = (name: string) => {
+    setExpandedPoiName((current) => (current === name ? null : name));
   };
 
-  const handleShare = (point: PointOfInterest) => {
-    console.log('Share pressed for:', point.title);
+  const selectedTrip =
+    hasSubMap && roadTrips
+      ? roadTrips.find((trip) => slugifyRegionName(trip.region) === selectedRegionId) ?? null
+      : null;
+
+  // track enable points
+  const [enabledPoiNames, setEnabledPoiNames] = useState<Set<string>>(new Set());
+
+  useEffect(() => {
+    if (selectedTrip) {
+      setEnabledPoiNames(new Set(selectedTrip.pointsOfInterest.map((p) => p.name)));
+    } else {
+      setEnabledPoiNames(new Set());
+    }
+  }, [selectedTrip]);
+
+  const togglePoiEnabled = (name: string) => {
+    setEnabledPoiNames((current) => {
+      const next = new Set(current);
+      if (next.has(name)) {
+        next.delete(name);
+      } else {
+        next.add(name);
+      }
+      return next;
+    });
+  };
+
+  const handleStart = () => {
+    if (!selectedTrip) return;
+
+    startTrip();
+
+    const points = selectedTrip.pointsOfInterest
+      .filter((point) => enabledPoiNames.has(point.name))
+      .map((point) => ({
+        name: point.name,
+        latitude: point.latitude,
+        longitude: point.longitude,
+      }));
+
+    router.navigate({
+      pathname: '/(tabs)/map',
+      params: {
+        tripName: selectedTrip.name,
+        points: JSON.stringify(points),
+        stageId: stageId ?? '',        
+      label: selectedRegionLabel,   
+      },
+    });
   };
 
   const handleRegionPress = (id: string, regionLabel: string) => {
-    console.log('Pressed region:', id, regionLabel);
     setSelectedRegionId(id);
     setSelectedRegionLabel(regionLabel);
   };
 
-  const hasContentForSelectedRegion = isNswStage && selectedRegionId === 'blue-mountains' && !!detail;
+  const isLoading = hasSubMap && roadTrips === null && !loadError;
+  const hasContentForSelectedRegion = hasSubMap && !!selectedTrip;
 
-  const underDevelopmentTitle = isNswStage ? selectedRegionLabel : (label ?? 'This region');
+  const underDevelopmentTitle = hasSubMap ? selectedRegionLabel : (label ?? 'This region');
+
+  const enabledCount = enabledPoiNames.size;
+  const noPointsSelected = enabledCount === 0;
 
   return (
     <View className="flex-1 bg-white">
       {/* Header */}
       <View className="bg-[#0B2E5C] pt-14 pb-4 px-4 flex-row items-center">
-        <TouchableOpacity onPress={() => router.back()} className="w-16 z-10">
+        <TouchableOpacity onPress={() => router.navigate('/(tabs)/adventure')} className="w-16 z-10">
           <Text className="font-gothic text-white text-base">Back</Text>
         </TouchableOpacity>
         <Text
@@ -53,16 +171,37 @@ export default function AdventureDetail() {
         </Text>
       </View>
 
-      <ScrollView className="flex-1">
-        {/* Only render the NSW interactive sub-map when the pressed
-            state/territory on the main map was New South Wales */}
-        {isNswStage && (
-          <View className="items-center mt-4 px-6" style={{ height: 260 }}>
-            <NswTourismRegionsMap onRegionPress={handleRegionPress} />
-          </View>
+      <ScrollView
+        className="flex-1"
+        contentContainerStyle={{ paddingBottom: insets.bottom + 24 }}
+      >
+        {hasSubMap && stageConfig && (
+          <>
+            <View className="items-center mt-4 px-6" style={{ height: 260 }}>
+              <stageConfig.MapComponent onRegionPress={handleRegionPress} />
+            </View>
+
+            <Text className="font-gothic-bold text-base text-[#0B2E5C] text-center mt-2 mb-1">
+              {selectedRegionLabel}
+            </Text>
+          </>
         )}
 
-        {!hasContentForSelectedRegion ? (
+        {loadError ? (
+          <View className="items-center justify-center px-6 py-12">
+            <MaterialCommunityIcons name="wifi-off" size={48} color="#9CA3AF" />
+            <Text className="font-gothic-bold text-lg text-gray-500 mt-4 text-center">
+              Couldn't load trip data
+            </Text>
+            <Text className="font-gothic text-sm text-gray-400 mt-2 text-center">
+              {loadError}
+            </Text>
+          </View>
+        ) : isLoading ? (
+          <View className="items-center justify-center px-6 py-12">
+            <ActivityIndicator size="large" color="#0B2E5C" />
+          </View>
+        ) : !hasContentForSelectedRegion ? (
           <View className="items-center justify-center px-6 py-12">
             <Text className="font-gothic-bold text-xl text-[#0B2E5C] mb-2 text-center">
               {underDevelopmentTitle}
@@ -77,62 +216,97 @@ export default function AdventureDetail() {
           </View>
         ) : (
           <>
-            <View className="px-5 mt-4 mb-2">
-              <Text className="font-gothic-bold text-lg text-[#0B2E5C] mb-2">
-                {detail!.regionTitle}
+            {/* Trip header */}
+            <View className="px-5 mt-5 mb-4 pb-4 border-b border-gray-200 flex-row items-end justify-between">
+              <Text className="font-gothic-bold text-xl text-[#0B2E5C] flex-1 pr-4">
+                {selectedTrip!.name}
               </Text>
-              <Text className="font-gothic text-sm text-gray-700 mb-3" style={{ lineHeight: 20 }}>
-                {detail!.regionSummary}
-              </Text>
-              <Text className="font-gothic text-sm text-gray-700" style={{ lineHeight: 20 }}>
-                {detail!.regionDescription}
-              </Text>
+
+              <TouchableOpacity
+                onPress={handleStart}
+                disabled={noPointsSelected}
+                className={`rounded-full px-4 py-2 flex-row items-center ${noPointsSelected ? 'bg-gray-300' : 'bg-[#F4700A]'
+                  }`}
+              >
+                <MaterialCommunityIcons name="compass-outline" size={16} color="#FFFFFF" />
+                <Text className="font-gothic-bold text-xs text-white ml-1">
+                  Start
+                </Text>
+              </TouchableOpacity>
             </View>
 
-            {/* One card per point of interest */}
-            {detail!.points.map((point) => (
-              <View key={point.id} className="mt-6">
-                <View className="px-5 flex-row items-center mb-1">
-                  <MaterialCommunityIcons name="car" size={20} color="#0B2E5C" />
+            {noPointsSelected && (
+              <Text className="font-gothic text-xs text-red-400 px-5 -mt-2 mb-3">
+                Turn on at least one point to start the trip.
+              </Text>
+            )}
 
-                  <Text
-                    className="font-gothic-bold text-base text-[#0B2E5C] flex-1 text-center ml-2"
-                    style={{ lineHeight: 22 }}
+            {/* Point of interest list */}
+            <View className="px-5">
+              {selectedTrip!.pointsOfInterest.map((point, index) => {
+                const isExpanded = expandedPoiName === point.name;
+                const isLast = index === selectedTrip!.pointsOfInterest.length - 1;
+                const isEnabled = enabledPoiNames.has(point.name);
+
+                return (
+                  <View
+                    key={point.name}
+                    className={isLast ? '' : 'border-b border-gray-100'}
                   >
-                    {point.title}
-                  </Text>
+                    <View className="flex-row items-center py-3">
+                      <TouchableOpacity
+                        onPress={() => togglePoi(point.name)}
+                        className="flex-row items-center flex-1"
+                      >
+                        <View className="w-7 h-7 rounded-full bg-[#0B2E5C]/10 items-center justify-center mr-3">
+                          <Text className="font-gothic-bold text-xs text-[#0B2E5C]">
+                            {index + 1}
+                          </Text>
+                        </View>
 
-                  <TouchableOpacity
-                    onPress={() => handleStart(point)}
-                    className="flex-row items-center ml-2"
-                  >
-                    <MaterialCommunityIcons name="compass-outline" size={18} color="#F4700A" />
-                    <Text className="font-gothic-bold text-sm text-[#F4700A] ml-1">
-                      START
-                    </Text>
-                  </TouchableOpacity>
-                </View>
+                        <Text
+                          className={`font-gothic text-sm flex-1 pr-2 ${isEnabled ? 'text-[#0B2E5C]' : 'text-gray-300'
+                            }`}
+                        >
+                          {point.name}
+                        </Text>
 
-                <Text
-                  className="font-gothic text-xs text-[#0B2E5C] text-center px-5 mb-2"
-                  style={{ lineHeight: 16 }}
-                >
-                  {point.subtitle}
-                </Text>
+                        <MaterialCommunityIcons
+                          name={isExpanded ? 'chevron-up' : 'chevron-down'}
+                          size={18}
+                          color="#9CA3AF"
+                        />
+                      </TouchableOpacity>
 
-                <Image
-                  source={point.image}
-                  className="w-full h-[200px]"
-                  resizeMode="cover"
-                />
+                      {/* On/Off toggle:*/}
+                      <Switch
+                        value={isEnabled}
+                        onValueChange={() => togglePoiEnabled(point.name)}
+                        trackColor={{ false: '#E5E7EB', true: '#F4700A' }}
+                        thumbColor="#ffffff"
+                        style={{ marginLeft: 8 }}
+                      />
+                    </View>
 
-                <View className="items-end px-5 mt-2 mb-2">
-                  <TouchableOpacity onPress={() => handleShare(point)}>
-                    <Ionicons name="share-social-outline" size={18} color="#F4700A" />
-                  </TouchableOpacity>
-                </View>
-              </View>
-            ))}
+                    {isExpanded && (
+                      <View className="pl-10 pb-4">
+                        <Image
+                          source={HERO_IMAGE}
+                          className="w-full h-[160px] rounded-xl mb-3"
+                          resizeMode="cover"
+                        />
+                        <Text
+                          className="font-gothic text-sm text-gray-600"
+                          style={{ lineHeight: 20 }}
+                        >
+                          {point.description}
+                        </Text>
+                      </View>
+                    )}
+                  </View>
+                );
+              })}
+            </View>
           </>
         )}
       </ScrollView>

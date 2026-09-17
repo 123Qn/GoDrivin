@@ -10,24 +10,18 @@ import requests
 import secrets
 import string
 from django.http import JsonResponse
-from dj_rest_auth.registration.views import SocialLoginView
-from allauth.socialaccount.providers.google.views import GoogleOAuth2Adapter
-from allauth.socialaccount.providers.facebook.views import FacebookOAuth2Adapter
-from rest_framework.permissions import AllowAny
 
-# Used to define the GoogleIdTokenLoginView and FacebookLoginView for authentication.
-from allauth.socialaccount.providers.oauth2.client import OAuth2Error
-from allauth.socialaccount.models import SocialToken
-from allauth.socialaccount.helpers import complete_social_login
+
 from rest_framework.views import APIView
 from rest_framework.response import Response
-from rest_framework import serializers
-from rest_framework.authtoken.models import Token
-from google.oauth2 import id_token as google_id_token
-from google.auth.transport import requests as google_requests
-# Used to verify the Google ID token and extract user information.
+
 from rest_framework.authentication import TokenAuthentication
-from rest_framework.permissions import IsAuthenticated
+from rest_framework.permissions import IsAuthenticated, AllowAny
+
+from datetime import datetime
+from django.utils import timezone
+from allauth.socialaccount.models import SocialAccount
+from django.conf import settings
 
 # Used to query all suppliers within a 25km radius
 def rezdy_test(request):
@@ -314,129 +308,7 @@ def rezdy_createBooking(request):
         status=201
     )
 
-# Classes for Login Authentication Viewer
-class GoogleIdTokenAdapter(GoogleOAuth2Adapter):
-    def complete_login(self, request, app, token, **kwargs):
-        response = kwargs.get("response") or {}
-        raw_id_token = response.get("id_token")
 
-        if not raw_id_token:
-            raise OAuth2Error("id_token missing from response payload")
-
-        try:
-            idinfo = google_id_token.verify_oauth2_token(
-                raw_id_token,
-                google_requests.Request(),
-                audience=None,
-            )
-        except ValueError as e:
-            raise OAuth2Error(f"Invalid id_token: {e}")
-
-        allowed_audiences = {app.client_id}
-        if idinfo.get("aud") not in allowed_audiences:
-            raise OAuth2Error("Invalid audience in id_token")
-
-        if idinfo.get("iss") not in ("accounts.google.com", "https://accounts.google.com"):
-            raise OAuth2Error("Invalid issuer in id_token")
-
-        if not idinfo.get("email_verified"):
-            raise OAuth2Error("Email not verified by Google")
-
-        login = self.get_provider().sociallogin_from_response(request, idinfo)
-        return login
-# serializer for Google ID token login
-class GoogleIdTokenLoginSerializer(serializers.Serializer):
-    id_token = serializers.CharField(required=True)
-
-    def validate(self, attrs):
-        request = self.context.get("request")
-        adapter_class = self.context.get("adapter_class")
-        adapter = adapter_class(request)
-        app = adapter.get_provider().app
-
-        token = SocialToken(app=app)
-
-        login = adapter.complete_login(
-            request,
-            app,
-            token,
-            response={"id_token": attrs["id_token"]},
-        )
-        login.token = token
-        attrs["login"] = login
-        return attrs
-# social login view for Google and Facebook
-class GoogleLogin(SocialLoginView):
-    adapter_class = GoogleOAuth2Adapter
-    authentication_classes = []      # off SessionAuthentication no CSRF
-    permission_classes = [AllowAny]  # login endpoint, no authentication required
-
-class GoogleIdTokenLoginView(APIView):
-    permission_classes = [AllowAny]
-    authentication_classes = []
-
-    def post(self, request):
-        serializer = GoogleIdTokenLoginSerializer(
-            data=request.data,
-            context={"request": request, "adapter_class": GoogleIdTokenAdapter},
-        )
-
-        try:
-            serializer.is_valid(raise_exception=True)
-        except OAuth2Error as e:
-            return Response({"error": str(e)}, status=401)
-
-        login = serializer.validated_data["login"]
-
-        try:
-            complete_social_login(request, login)
-        except OAuth2Error as e:
-            return Response({"error": str(e)}, status=401)
-
-        user = login.user
-        drf_token, _ = Token.objects.get_or_create(user=user)
-
-        return Response(
-            {
-                "key": drf_token.key,
-                "user": {
-                    "email": user.email,
-                    "username": user.username,
-                },
-            },
-            status=200,
-        )
-class FacebookLogin(SocialLoginView):
-    adapter_class = FacebookOAuth2Adapter
-    authentication_classes = []
-    permission_classes = [AllowAny]
-# Logout view for token-based authentication
-class LogoutView(APIView):
-    authentication_classes = [TokenAuthentication]
-    permission_classes = [IsAuthenticated]
-
-    def post(self, request):
-        try:
-            request.user.auth_token.delete()
-        except (AttributeError, Token.DoesNotExist):
-            pass
-        return Response({"detail": "Logged out"}, status=200)
-#verify session token for authenticated users
-class VerifySessionView(APIView):
-    authentication_classes = [TokenAuthentication]
-    permission_classes = [IsAuthenticated]
-
-    def get(self, request):
-        return Response(
-            {
-                "valid": True,
-                "user": {
-                    "email": request.user.email,
-                    "username": request.user.username,
-                },
-            },
-            status=200,
-        )
 # return all the venues in the ParticipatingVenue table as JSON
 def venues(request):
     venues = ParticipatingVenue.objects.all()
@@ -482,4 +354,162 @@ def roadtrips(request):
 
     return JsonResponse(data, safe=False)
 
-    
+#rezdy booking FE flow
+REZDY_API_KEY = "69f708868ddc45eaa1f9b9fad1ddeba5"
+REZDY_BASE_URL = "https://api.rezdy-staging.com/v1"
+
+
+def get_rezdy_user(auth_user):
+    social_account = SocialAccount.objects.filter(user=auth_user).first()
+    if social_account is None:
+        return None
+
+    rezdy_user, _ = User.objects.get_or_create(
+        providerUserID=social_account.uid,
+        defaults={"provider": social_account.provider},
+    )
+    return rezdy_user
+
+
+def rezdy_product_detail(request, productCode):
+    try:
+        product = Product.objects.get(productCode=productCode)
+    except Product.DoesNotExist:
+        return JsonResponse({"error": "Product not found"}, status=404)
+
+    image = product.booking_images.first()
+    location = product.location_addresses.first()
+
+    return JsonResponse({
+        "name": product.name,
+        "productCode": product.productCode,
+        "shortDescription": product.shortDescription,
+        "description": product.description,
+        "durationMinutes": product.durationMinutes,
+        "itemUrl": image.itemUrl if image else None,
+        "address": location.addressLine if location else None,
+        "priceOptions": [
+            {"id": po.productid, "label": po.label, "price": str(po.price)}
+            for po in product.price_options.all()
+        ],
+    })
+
+
+def rezdy_availability(request, productCode):
+    date_str = request.GET.get("date")
+    if not date_str:
+        return JsonResponse({"error": "Missing 'date' query param"}, status=400)
+
+    try:
+        datetime.strptime(date_str, "%Y-%m-%d")
+    except ValueError:
+        return JsonResponse({"error": "Invalid date format, use YYYY-MM-DD"}, status=400)
+
+    response = requests.get(
+        f"{REZDY_BASE_URL}/availability",
+        headers={"apiKey": REZDY_API_KEY},
+        params={
+            "productCode": productCode,
+            "startTimeLocal": f"{date_str} 00:00:00",
+            "endTimeLocal": f"{date_str} 23:59:59",
+            "limit": 100,
+        },
+    )
+
+    if response.status_code != 200:
+        return JsonResponse(response.json(), status=response.status_code)
+
+    sessions = response.json().get("sessions", [])
+
+    return JsonResponse({
+        "sessions": [
+            {
+                "id": s["id"],
+                "startTimeLocal": s["startTimeLocal"],
+                "endTimeLocal": s["endTimeLocal"],
+                "seatsAvailable": s.get("seatsAvailable", 0),
+            }
+            for s in sessions
+        ]
+    })
+
+
+class RequestCheckoutSessionView(APIView):
+    authentication_classes = [TokenAuthentication]
+    permission_classes = [IsAuthenticated]
+
+    def post(self, request):
+        productCode = request.data.get("productCode")
+        if not productCode:
+            return Response({"error": "productCode is required"}, status=400)
+
+        try:
+            product = Product.objects.get(productCode=productCode)
+        except Product.DoesNotExist:
+            return Response({"error": "Product not found"}, status=404)
+
+        rezdy_user = get_rezdy_user(request.user)
+        if rezdy_user is None:
+            return Response({"error": "No linked social account"}, status=400)
+
+        order_number = generate_order_number()
+        booking = Booking.objects.create(
+            user=rezdy_user, orderNumber=order_number, status="PENDING_CHECKOUT"
+        )
+
+        return Response({
+            "orderNumber": order_number,
+            "bookingId": booking.id,
+            "checkoutUrl": f"https://{product.supplierAlias}.rezdy-staging.com/view/{productCode}",
+        }, status=201)
+
+
+class MarkBookingConfirmedView(APIView):
+    authentication_classes = [TokenAuthentication]
+    permission_classes = [IsAuthenticated]
+
+    def post(self, request):
+        order_number = request.data.get("orderNumber")
+        if not order_number:
+            return Response({"error": "orderNumber is required"}, status=400)
+
+        rezdy_user = get_rezdy_user(request.user)
+        if rezdy_user is None:
+            return Response({"error": "No linked social account"}, status=400)
+
+        try:
+            booking = Booking.objects.get(orderNumber=order_number, user=rezdy_user)
+        except Booking.DoesNotExist:
+            return Response({"error": "Booking not found"}, status=404)
+
+        booking.status = "CONFIRMED"
+        booking.dateConfirmed = timezone.now()
+        booking.save()
+
+        return Response({"ok": True}, status=200)
+
+class RoutePolylineView(APIView): # API used for rendering the polyline.
+    authentication_classes = []  # no session auth needed for this endpoint
+    permission_classes = [AllowAny]
+
+    def post(self, request):
+        origin = request.data['origin']
+        destination = request.data['destination']
+
+        response = requests.post(
+            'https://routes.googleapis.com/directions/v2:computeRoutes',
+                headers={
+                    'Content-Type': 'application/json',
+                    'X-Goog-Api-Key': settings.GOOGLE_ROUTES_API_KEY,
+                    'X-Goog-FieldMask': 'routes.polyline.encodedPolyline',
+                },
+                json={
+                    'origin': {'location': {'latLng': origin}},
+                    'destination': {'location': {'latLng': destination}},
+                    'travelMode': 'DRIVE',
+                },
+            )
+        print('Google response:', response.status_code, response.text)
+
+
+        return JsonResponse(response.json())

@@ -1,8 +1,31 @@
-import { Tabs } from 'expo-router';
+import { Tabs, router } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
-import { View, Pressable } from 'react-native';
+import { Pressable, Platform } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useTrip } from '@/context/TripContext';
+
+function CustomTabButton({ children, onPress }: any) {
+  return (
+    <Pressable
+      onPress={onPress}
+      android_ripple={null}
+      style={{
+        flex: 1,
+        justifyContent: 'center',
+        alignItems: 'center',
+        backgroundColor: 'transparent',
+      }}
+    >
+      {children}
+    </Pressable>
+  );
+}
 
 export default function TabLayout() {
+  const insets = useSafeAreaInsets();
+  const { tripStarted } = useTrip();
+  const TAB_BAR_CONTENT_HEIGHT = Platform.OS === 'ios' ? 49 : 56;
+
   return (
     <Tabs
       screenOptions={{
@@ -13,24 +36,48 @@ export default function TabLayout() {
           fontFamily: 'CenturyGothic-Bold',
           fontSize: 18,
         },
-        tabBarStyle: { height: 60, paddingBottom: 8 },
+        tabBarStyle: {
+          height: TAB_BAR_CONTENT_HEIGHT + insets.bottom,
+          paddingBottom: insets.bottom,
+          paddingTop: 6,
+          backgroundColor: '#ffffff',
+          borderTopWidth: 0,
+          elevation: 8,
+          shadowColor: '#000',
+          shadowOffset: { width: 0, height: -2 },
+          shadowOpacity: 0.05,
+          shadowRadius: 4,
+        },
         tabBarActiveTintColor: '#ffbd00',
+        tabBarInactiveTintColor: '#8e8e93',
+        tabBarLabelStyle: {
+          fontSize: 11,
+          fontFamily: 'CenturyGothic',
+          marginTop: 2,
+        },
+        tabBarButton: (props) => <CustomTabButton {...props} />,
         sceneStyle: { backgroundColor: '#f7f7f7' },
       }}
     >
       <Tabs.Screen
         name="index"
         options={{
-          title: 'home',
-          tabBarIcon: ({ color, size }) => <Ionicons name="home" size={size} color={color} />,
+          title: 'Home',
+          tabBarIcon: ({ color, focused }) => (
+            <Ionicons name={focused ? 'home' : 'home-outline'} size={24} color={color} />
+          ),
         }}
       />
 
+      {/* Map tab display only after start map */}
       <Tabs.Screen
         name="map"
         options={{
           title: 'Map',
-          tabBarIcon: ({ color, size }) => <Ionicons name="map" size={size} color={color} />,
+          href: tripStarted ? undefined : null,
+          tabBarIcon: ({ color, focused }) => (
+            <Ionicons name={focused ? 'map' : 'map-outline'} size={24} color={color} />
+          ),
         }}
       />
 
@@ -38,33 +85,31 @@ export default function TabLayout() {
         name="adventure"
         options={{
           title: 'Adventure',
-          tabBarLabel: () => null,
-          tabBarIcon: () => (
-            <View className="w-11 h-11 rounded-full bg-[#FFBD00] justify-center items-center shadow-md">
-              <Ionicons name="compass" size={26} color="#fff" />
-            </View>
+          tabBarIcon: ({ color, focused }) => (
+            <Ionicons name="compass" size={24} color={color} />
           ),
-          tabBarButton: (props) => (
-            <Pressable {...props} android_ripple={null} className="-top-5 justify-center items-center" />
-          ),
+        }}
+        listeners={{
+          tabPress: (e) => {
+            e.preventDefault();
+            router.push('/adventure');
+          },
         }}
       />
 
-      <Tabs.Screen
-        name="booking"
-        options={{
-          title: 'Booking',
-          tabBarIcon: ({ color, size }) => <Ionicons name="book" size={size} color={color} />,
-        }}
-      />
+      <Tabs.Screen name="booking" options={{ href: null }} />
 
       <Tabs.Screen
         name="profile"
         options={{
           title: 'Profile',
-          tabBarIcon: ({ color, size }) => <Ionicons name="person" size={size} color={color} />,
+          tabBarIcon: ({ color, focused }) => (
+            <Ionicons name={focused ? 'person' : 'person-outline'} size={24} color={color} />
+          ),
         }}
       />
+
+      <Tabs.Screen name="engine" options={{ href: null }} />
     </Tabs>
   );
 }

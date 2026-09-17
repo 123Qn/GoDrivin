@@ -1,14 +1,26 @@
 import '../global.css';
 import { useEffect } from 'react';
-import { Stack, useRouter, useSegments } from 'expo-router';
+import { Stack, useRouter, useSegments, useGlobalSearchParams } from 'expo-router';
 import { ActivityIndicator, Platform, View } from 'react-native';
+import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { useFonts } from 'expo-font';
 import { AuthProvider, useAuth } from '../context/AuthContext';
+import { TripProvider } from '../context/TripContext';
 import { GoogleSignin } from '@react-native-google-signin/google-signin';
+import { GOOGLE_WEB_CLIENT_ID, GOOGLE_IOS_CLIENT_ID } from '../lib/googleAuthConfig';
+
+import {
+  NavigationProvider,
+  TaskRemovedBehavior,
+} from '@googlemaps/react-native-navigation-sdk';
+
 
 function NavigationGuard() {
   const { userToken, isLoading, isGuest } = useAuth();
   const segments = useSegments();
   const router = useRouter();
+
+  const { redirect } = useGlobalSearchParams<{ redirect?: string }>();
 
   useEffect(() => {
     if (isLoading) return;
@@ -17,14 +29,15 @@ function NavigationGuard() {
     const isAuthenticated = !!userToken || isGuest;
 
     if (!isAuthenticated && inTabsGroup) {
-      router.replace('/login');
+      router.replace({ pathname: '/login', params: {} });
     } else if (!!userToken && segments[0] === 'login') {
-      // Only auto-redirect to tabs when there's a real token (real login).
-      // Guests are allowed to visit /login manually (e.g. to upgrade
-      // from guest mode to a real account) without being bounced back.
-      router.replace('/(tabs)');
+      if (redirect) {
+        router.replace(redirect);
+      } else {
+        router.replace('/(tabs)');
+      }
     }
-  }, [userToken, isGuest, segments, isLoading]);
+  }, [userToken, isGuest, segments, isLoading, redirect]);
 
   if (isLoading) {
     return (
@@ -41,20 +54,51 @@ function NavigationGuard() {
     </Stack>
   );
 }
-const WEB_CLIENT_ID = 'REMOVED';
-const IOS_CLIENT_ID = 'REMOVED';
 
 // Configure Google Sign-In for both web and native platforms
 if (Platform.OS !== 'web' && GoogleSignin) {
   GoogleSignin.configure({
-    webClientId: WEB_CLIENT_ID,
-    iosClientId: IOS_CLIENT_ID,
+    webClientId: GOOGLE_WEB_CLIENT_ID,
+    iosClientId: GOOGLE_IOS_CLIENT_ID,
   });
 }
+
 export default function RootLayout() {
+  const [fontsLoaded] = useFonts({
+    'CenturyGothic': require('../assets/fonts/centurygothic.ttf'),
+    'CenturyGothic-Bold': require('../assets/fonts/centurygothic_bold.ttf'),
+  });
+
+  if (!fontsLoaded) {
+    return (
+      <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center' }}>
+        <ActivityIndicator size="large" color="#13456D" />
+      </View>
+    );
+  }
+
   return (
-    <AuthProvider>
-      <NavigationGuard />
-    </AuthProvider>
+    <SafeAreaProvider>
+      <NavigationProvider
+        termsAndConditionsDialogOptions={{
+          title: 'Terms and Conditions',
+          companyName: 'Go Drivin',
+          showOnlyDisclaimer: false,
+          uiParams: {
+            backgroundColor: '#FFFFFF',
+            titleColor: 'rgba(18,54,93,1)',
+          },
+        }}
+        taskRemovedBehavior={TaskRemovedBehavior.CONTINUE_SERVICE}
+      >
+
+        <TripProvider>
+          <AuthProvider>
+            <NavigationGuard />
+          </AuthProvider>
+        </TripProvider>
+        
+      </NavigationProvider>
+    </SafeAreaProvider>
   );
 }

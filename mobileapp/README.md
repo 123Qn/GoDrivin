@@ -1,8 +1,7 @@
 
-
+# Front End Enviroment Setup and Run Server for specific cases #
 
 # Important Note
-
 ## Map Data & Attribution
 The interactive NSW region maps (Adventure feature) use real geographic
 boundary data, not hand-drawn shapes. Source and licensing:
@@ -29,7 +28,9 @@ Both licenses permit commercial use and redistribution — attribution is
 the only requirement. No permission or fee is needed.
 
 ## Get started
-## Please Note: Just test on Android/IOS dont select WEB otherwise it may broken cause web UI is it set properly
+## Please Note: Just test on Android/IOS dont select WEB otherwise it may broken cause web UI isnot set properly
+
+## General Case
 1. Install dependencies
 
 ```bash
@@ -53,20 +54,31 @@ the only requirement. No permission or fee is needed.
 
    ⚠️ Always use these `npm run` commands, not `npx expo run:android` directly — they automatically detect your machine's local IP and write it to `.env` before building (see below).
 
+## Real Android devices - Windows connection case
 
+### Must be connect to same LAN 
 
-## SHA-1 key we will use difference key for each dev now share key will use later
-cd android
-./gradlew signingReport
+### If your app can not listen to server (hostpot sharing may missing connection)
+   -connect phone and Windows via usb cable 
 
-And open google credential add new android
---package name: com.godrivin.app
---sha-1: new key from above
+ ```bash
+    adb reverse tcp:8000 tcp:8000 
+ ```
+   -to force phone listen to Windows local
 
+   -Modify .env manualy to 192.0.0.1:8000( or what ever your localhost is)
+  ```bash
+    npx expo run android 
+ ```
+   -to start not npm run android(this will run detect ip script and wiped your env setup before so it not work)
 
-## API URL & local IP (`.env`)
-This project calls a local Django backend during development. Since `localhost`/`10.0.2.2` only work for simulators/emulators (not real devices), we auto-detect your machine's LAN IP and write it to `.env` as `EXPO_PUBLIC_API_URL` every time you run `npm run android`, `npm run ios`, or `npm start`.
+## Note for .ENV file
+### Auto generate ip and write in .env
+This project calls a local Django backend during development. 
+Since `localhost`/`10.0.2.2` only work for simulators/emulators (not real devices), we auto-detect your machine's LAN IP and write it to `.env` as `EXPO_PUBLIC_API_URL` every time you run `npm run android`, `npm run ios`, or `npm start`.
 
 You don't need to edit `.env` by hand — `scripts/detect-ip.js` runs automatically (via `pre*` npm hooks) and picks your real Wi-Fi/Ethernet IP, skipping virtual adapters (VMware, VirtualBox, etc.).
 
-If detection picks the wrong IP (e.g. multiple network adapters), edit the `preferredNames`/`excludedKeywords` lists in `scripts/detect-ip.js`, or just set `EXPO_PUBLIC_API_URL` manually in `.env`:
+### If script not run probally 
+If detection picks the wrong IP (e.g. multiple network adapters), edit the `preferredNames`/`excludedKeywords` lists in `scripts/detect-ip.js`,
+or just set `EXPO_PUBLIC_API_URL` manually in `.env`and run npx expo run android (or IOS)
