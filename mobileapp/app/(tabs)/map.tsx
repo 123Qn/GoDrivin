@@ -14,27 +14,7 @@ import { fetchRoutePolyline, type LatLng } from '@/services/adventureStages';
 // File Test Only
 // ---------------------------------------------------------------
 
-type FakeMarker = {
-  name: string;
-  productCode: string;
-  latitude: number;
-  longitude: number;
-};
 
-const FAKE_MARKERS: FakeMarker[] = [
-  {
-    name: 'Double Dive With Sharks',
-    productCode: 'PWQF1Y',
-    latitude: -33.8523,
-    longitude: 151.2108,
-  },
-  {
-    name: 'Test Tour 2',
-    productCode: 'FAKE002',
-    latitude: -33.8688,
-    longitude: 151.2193,
-  },
-];
 
 // Points coming from Adventure
 type IncomingPoint = {
@@ -78,22 +58,9 @@ export default function Map() {
 
   console.log('Incoming points from Adventure:', incomingPoints);
 
-  const [markers] = useState<FakeMarker[]>(FAKE_MARKERS);
   const [routeCoords, setRouteCoords] = useState<LatLng[]>([]);
 
-  function handleMarkerPress(marker: FakeMarker) {
-    router.push({
-      pathname: '/booking',
-      params: {
-        productCode: marker.productCode,
-        name: marker.name,
-        tripName: tripName ?? '',
-        points: points ?? '',
-        stageId: stageId ?? '',
-        label: label ?? '',
-      },
-    });
-  }
+
 
   // Back button to Adventure detail, with the original stageId/label
   function handleBackToAdventure() {
@@ -111,8 +78,7 @@ export default function Map() {
     let isMounted = true;
 
     async function loadRoute() {
-      const routePoints =
-        incomingPoints.length >= 2 ? incomingPoints : FAKE_MARKERS;
+      const routePoints = incomingPoints;
 
       if (routePoints.length < 2) {
         return;
@@ -169,20 +135,6 @@ export default function Map() {
       try {
         controller.clearMapView();
 
-        // Fake/bookable markers
-        for (let index = 0; index < markers.length; index++) {
-          const marker = markers[index];
-
-          await controller.addMarker({
-            id: `fake-${index}`,
-            position: {
-              lat: marker.latitude,
-              lng: marker.longitude,
-            },
-            title: marker.name,
-          });
-        }
-
         // Adventure points
         for (let index = 0; index < incomingPoints.length; index++) {
           const point = incomingPoints[index];
@@ -218,37 +170,23 @@ export default function Map() {
   }, [
     mapViewController,
     mapReady,
-    markers,
     incomingPoints,
     routeCoords,
   ]);
 
-  function handleMapMarkerPress(marker: Marker) {
-    const markerId = marker.id;
 
-    // Only the fake/bookable markers should open the booking screen.
-    if (!markerId?.startsWith('fake-')) {
-      return;
-    }
-
-    const index = Number(markerId.replace('fake-', ''));
-    const selectedMarker = markers[index];
-
-    if (selectedMarker) {
-      handleMarkerPress(selectedMarker);
-    }
-  }
 
   return (
     <View className="flex-1">
       <MapView
         style={{ flex: 1 }}
         initialCameraPosition={{
+          // Katoomba area
           target: {
-            lat: -33.8688,
-            lng: 151.2093,
+            lat: -33.7125,
+            lng: 150.3119,
           },
-          zoom: 10,
+          zoom: 12,
         }}
         onMapViewControllerCreated={(controller) => {
           console.log('MapViewController created');
@@ -258,7 +196,6 @@ export default function Map() {
           console.log('Map is ready');
           setMapReady(true);
         }}
-        onMarkerClick={handleMapMarkerPress}
       />
 
       {/* Floating back button */}

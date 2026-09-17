@@ -61,18 +61,6 @@ export default function HomeScreen() {
         </Text>
       </View>
 
-      {/*
-      <View>
-           <TouchableOpacity
-            className="bg-[#F4B400] py-3 px-6 rounded-[20px]"
-            onPress={handleNavigationButton}
-          >
-            <Text className="font-gothic-bold text-[#222] text-[13px] tracking-[0.5px]">
-              Navigation SDK Map
-            </Text>
-          </TouchableOpacity>       
-      </View>
-      */}
     </View>
   );
 }
