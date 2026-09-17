@@ -1,4 +1,4 @@
-import { Platform, Text } from 'react-native';
+import { Platform, Text, TouchableOpacity, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useLocalSearchParams } from 'expo-router';
@@ -25,6 +25,10 @@ export default function NavigationMap() {
     const hasStartedNavigation = useRef(false);
     const currentWaypointIndex = useRef(0);
     const simulationEnabled = process.env.EXPO_PUBLIC_NAVIGATION_SIMULATION === 'true';
+
+    // for buttons controlling the simulation
+    const [simulationStarted, setSimulationStarted] = useState(false);
+    const [simulationPaused, setSimulationPaused] = useState(false);
 
     const { points, tripName } = useLocalSearchParams<{
         points?: string;
@@ -196,12 +200,6 @@ export default function NavigationMap() {
             }
 
 
-            // Simulate travelling along the route
-            console.log('Starting route simulation');
-            navigationController.simulator.simulateLocationsAlongExistingRoute({
-                speedMultiplier: 5,
-            });
-
 
         } catch (error) {
             console.error('Error starting navigation', error);
@@ -298,9 +296,10 @@ export default function NavigationMap() {
             console.log('Starting location updates');
             navigationController.startUpdatingLocation();
 
+            // GPS location: Katoomba
             if (simulationEnabled && selectedPoints.length > 0) {
                 navigationController.simulator.simulateLocation({
-                    lat: -33.7125,
+                    lat: -33.7125,  
                     lng: 150.3119,
                 });
             }
@@ -322,6 +321,50 @@ export default function NavigationMap() {
             startNavigation();
         }
     }, [hasLocation, isNavigationInitialized, startNavigation]);
+
+
+    const startSimulation = () => {
+        console.log('Starting route simulation');
+
+        navigationController.simulator.simulateLocationsAlongExistingRoute({
+            speedMultiplier: 5,
+        });
+
+        setSimulationStarted(true);
+        setSimulationPaused(false);
+    };
+
+    const pauseSimulation = () => {
+        console.log('Pausing route simulation');
+
+        navigationController.simulator.pauseLocationSimulation();
+
+        setSimulationPaused(true);
+    };
+
+    const resumeSimulation = () => {
+        console.log('Resuming route simulation');
+
+        navigationController.simulator.resumeLocationSimulation();
+
+        setSimulationPaused(false);
+    };
+
+    const resetSimulationLocation = () => {
+        console.log('Resetting simulated location');
+
+        navigationController.simulator.stopLocationSimulation();
+
+        // GPS location: Katoomba
+        navigationController.simulator.simulateLocation({
+            lat: -33.7125, 
+            lng: 150.3119,
+        });
+
+        setSimulationStarted(false);
+        setSimulationPaused(false);
+    };
+
 
     return (
 
@@ -346,8 +389,71 @@ export default function NavigationMap() {
                 onRecenterButtonClick={() => console.log('Recenter button clicked')}
                 onNavigationViewControllerCreated={setNavigationViewController}
             />
+
+            <View
+                style={{
+                    flexDirection: 'row',
+                    justifyContent: 'space-around',
+                    padding: 10,
+                }}
+            >
+                {!simulationStarted && (
+                    <TouchableOpacity
+                        onPress={startSimulation}
+                        style={{
+                            padding: 12,
+                            backgroundColor: '#FFBD00',
+                            borderRadius: 8,
+                        }}
+                    >
+                        <Text>Start</Text>
+                    </TouchableOpacity>
+                )}
+
+                {simulationStarted && !simulationPaused && (
+                    <TouchableOpacity
+                        onPress={pauseSimulation}
+                        style={{
+                            padding: 12,
+                            backgroundColor: '#FFBD00',
+                            borderRadius: 8,
+                        }}
+                    >
+                        <Text style={{ color: '#12365D' }} >Pause</Text>
+                    </TouchableOpacity>
+                )}
+
+                {simulationStarted && simulationPaused && (
+                    <TouchableOpacity
+                        onPress={resumeSimulation}
+                        style={{
+                            padding: 12,
+                            backgroundColor: '#FFBD00',
+                            borderRadius: 8,
+                        }}
+                    >
+                        <Text style={{ color: '#12365D' }} >Resume</Text>
+                    </TouchableOpacity>
+                )}
+
+
+                <TouchableOpacity
+                    onPress={resetSimulationLocation}
+                    style={{
+                        padding: 12,
+                        backgroundColor: '#FFBD00',
+                        borderRadius: 8,
+                    }}
+                >
+                    <Text style={{ color: '#12365D' }} >Reset</Text>
+                </TouchableOpacity>
+
+
+            </View>
+
+
         </SafeAreaView>
-        
+ 
         
     );
 }
