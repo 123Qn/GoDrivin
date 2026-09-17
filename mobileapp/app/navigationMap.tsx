@@ -15,6 +15,7 @@ import {
   DisplayOptions,
   NavigationViewController,
   CameraPerspective,
+  MapViewController,
 } from '@googlemaps/react-native-navigation-sdk';
 
 
@@ -24,6 +25,7 @@ import {
 export default function NavigationMap() {
 
     const [navigationViewController, setNavigationViewController] = useState<NavigationViewController | null>(null);
+    const [mapViewController, setMapViewController] = useState<MapViewController | null>(null);
     const [hasLocation, setHasLocation] = useState(false);
     const [isNavigationInitialized, setIsNavigationInitialized] = useState(false);
     const hasStartedNavigation = useRef(false);
@@ -33,6 +35,10 @@ export default function NavigationMap() {
     // for buttons controlling the simulation
     const [simulationStarted, setSimulationStarted] = useState(false);
     const [simulationPaused, setSimulationPaused] = useState(false);
+    const [hotelMarkersVisible, setHotelMarkersVisible] = useState(false);
+
+
+    const [mapReady, setMapReady] = useState(false);
 
     // for back button
     const router = useRouter();
@@ -373,6 +379,91 @@ export default function NavigationMap() {
         setSimulationPaused(false);
     };
 
+    // CHANGE THIS TO USE DATABASE 
+    // Add markers to map on button press 
+    const toggleHotelMarkers = async () => {
+        if (!mapViewController) {
+            return;
+        }
+
+        if (hotelMarkersVisible) {
+            // Remove the markers
+            mapViewController.removeMarker('hotel-1');
+            mapViewController.removeMarker('hotel-2');
+            mapViewController.removeMarker('hotel-3');
+            mapViewController.removeMarker('hotel-4');
+            mapViewController.removeMarker('hotel-5');
+            mapViewController.removeMarker('hotel-6');
+
+            setHotelMarkersVisible(false);
+        } else {
+            // Add the markers
+            await mapViewController.addMarker({
+                id: 'hotel-1',
+                position: {
+                    lat: -33.729613,
+                    lng: 150.312062,
+                },
+                title: 'Mountain View Hotel',
+                snippet: '$119',
+            });
+
+            await mapViewController.addMarker({
+                id: 'hotel-2',
+                position: {
+                    lat: -33.728953,
+                    lng: 150.308938,
+                },
+                title: 'Blue Peak Inn',
+                snippet: '$483',
+            });
+
+            await mapViewController.addMarker({
+                id: 'hotel-3',
+                position: {
+                    lat: -33.722407,
+                    lng: 150.309011,
+                },
+                title: 'Green Valley Hotel',
+                snippet: '$113',
+            });
+
+            await mapViewController.addMarker({
+                id: 'hotel-4',
+                position: {
+                    lat: -33.713110,
+                    lng: 150.330030,
+                },
+                title: 'Katoomba Lodge',
+                snippet: '$206',
+            });
+
+            await mapViewController.addMarker({
+                id: 'hotel-5',
+                position: {
+                    lat: -33.713110,
+                    lng: 150.330030,
+                },
+                title: 'Lumina Hotel',
+                snippet: '$162',
+            });
+
+            await mapViewController.addMarker({
+                id: 'hotel-6',
+                position: {
+                    lat: -33.719337,
+                    lng: 150.328583,
+                },
+                title: 'Highview Hotel',
+                snippet: '$251',
+            });
+
+            setHotelMarkersVisible(true);
+        }
+    };
+
+
+
 
     return (
 
@@ -395,6 +486,8 @@ export default function NavigationMap() {
                 onMapReady={() => console.log('Map is ready')}
                 onRecenterButtonClick={() => console.log('Recenter button clicked')}
                 onNavigationViewControllerCreated={setNavigationViewController}
+                onMapViewControllerCreated={(controller) => {setMapViewController(controller)
+      }}
             />
 
             <Text style={{ color: '#12365D', fontWeight: 'bold', textAlign: 'center' }} >
@@ -437,7 +530,7 @@ export default function NavigationMap() {
                     <TouchableOpacity
                         onPress={pauseSimulation}
                         style={{
-                            padding: 12,
+                            padding: 11,
                             backgroundColor: '#FFBD00',
                             borderRadius: 8,
                         }}
@@ -450,7 +543,7 @@ export default function NavigationMap() {
                     <TouchableOpacity
                         onPress={resumeSimulation}
                         style={{
-                            padding: 12,
+                            padding: 11,
                             backgroundColor: '#FFBD00',
                             borderRadius: 8,
                         }}
@@ -459,13 +552,29 @@ export default function NavigationMap() {
                     </TouchableOpacity>
                 )}
 
-
+                <TouchableOpacity
+                    onPress={toggleHotelMarkers}
+                    style={{
+                        padding: 11,
+                        backgroundColor: '#FFBD00',
+                        borderRadius: 8,
+                    }}
+                >
+                    <Text
+                        style={{
+                            color: '#12365D',
+                            fontWeight: 'bold',
+                        }}
+                    >
+                        {hotelMarkersVisible ? 'Hide Hotels' : 'Show Hotels'}
+                    </Text>
+                </TouchableOpacity>
 
                 <TouchableOpacity
                     onPress={resetSimulationLocation}
                     style={{
-                        padding: 12,
-                        backgroundColor: '#FFBD00',
+                        padding: 11,
+                        backgroundColor: '#ff3434',
                         borderRadius: 8,
                     }}
                 >
