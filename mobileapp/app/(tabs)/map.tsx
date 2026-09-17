@@ -316,6 +316,36 @@ export default function Map() {
           </Text>
         </View>
       ) : null}
+
+      {incomingPoints.length > 0 ? ( /* Start Navigation button */
+        <TouchableOpacity
+          onPress={() =>
+            router.navigate({
+              pathname: '/navigationMap',
+              params: {
+                tripName: tripName ?? '',
+                points: JSON.stringify(incomingPoints),
+              },
+            })
+          }
+          style={{
+            position: 'absolute',
+            bottom: insets.bottom + 20,
+            left: 20,
+            right: 20,
+            height: 52,
+            borderRadius: 26,
+            backgroundColor: '#F4B400',
+            justifyContent: 'center',
+            alignItems: 'center',
+            elevation: 5,
+          }}
+        >
+          <Text className="font-gothic-bold text-[#222] text-base">
+            Start navigation
+          </Text>
+        </TouchableOpacity>
+      ) : null}
     </View>
   );
 }

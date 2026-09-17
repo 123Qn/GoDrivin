@@ -1,7 +1,7 @@
-import {Text, View, TextInput, TouchableOpacity, ScrollView } from 'react-native';
+import { Platform, Text } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import React, { useCallback, useEffect, useState } from 'react';
-import { Platform } from 'react-native';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useLocalSearchParams } from 'expo-router';
 import { request, PERMISSIONS, RESULTS } from 'react-native-permissions';
 import { Snackbar } from 'react-native-snackbar';
 
@@ -12,20 +12,36 @@ import {
   RouteStatus,
   TravelMode,
   DisplayOptions,
-  ArrivalEvent,
-  MapViewController,
   NavigationViewController,
   CameraPerspective,
 } from '@googlemaps/react-native-navigation-sdk';
 
 
-export default function navigationMap() {
+export default function NavigationMap() {
 
-    const [mapViewController, setMapViewController] = useState<MapViewController | null>(null);
     const [navigationViewController, setNavigationViewController] = useState<NavigationViewController | null>(null);
-
     const [hasLocation, setHasLocation] = useState(false);
-    const [arePermissionsApproved, setArePermissionsApproved] = useState(false);
+    const [isNavigationInitialized, setIsNavigationInitialized] = useState(false);
+    const hasStartedNavigation = useRef(false);
+    const currentWaypointIndex = useRef(0);
+    const simulationEnabled = process.env.EXPO_PUBLIC_NAVIGATION_SIMULATION === 'true';
+
+    const { points, tripName } = useLocalSearchParams<{
+        points?: string;
+        tripName?: string;
+    }>();
+
+    const selectedPoints = useMemo(() => {
+        if (!points) return [];
+
+        try {
+            const parsed = JSON.parse(points);
+            return Array.isArray(parsed) ? parsed : [];
+        } catch (error) {
+            console.error('Could not parse selected trip points:', error);
+            return [];
+        }
+    }, [points]);
 
     const { 
         navigationController,
@@ -47,7 +63,6 @@ export default function navigationMap() {
         const result = await request(permission);
 
         if (result === RESULTS.GRANTED) {
-            setArePermissionsApproved(true);
             return true;
         } else {
             Snackbar.show({
@@ -100,13 +115,46 @@ export default function navigationMap() {
     // Start Navigation    --------------------------------------------------------
     const startNavigation = useCallback(async () => {
         try {
-            const waypoint = {
-                title: 'The Three Sisters',
+            if (selectedPoints.length === 0) {
+                Snackbar.show({
+                    text: 'No trip stops were selected.',
+                    duration: Snackbar.LENGTH_SHORT,
+                });
+                return;
+            }
+
+            const validPoints = selectedPoints.filter((point) => (
+                typeof point.name === 'string' &&
+                Number.isFinite(Number(point.latitude)) &&
+                Number.isFinite(Number(point.longitude)) &&
+                Number(point.latitude) >= -90 &&
+                Number(point.latitude) <= 90 &&
+                Number(point.longitude) >= -180 &&
+                Number(point.longitude) <= 180
+            ));
+
+            if (validPoints.length !== selectedPoints.length) {
+                console.error('Invalid selected trip coordinates:', selectedPoints);
+            }
+
+            const waypoints = validPoints.map((point) => ({
+                title: point.name,
+                vehicleStopover: false,
                 position: {
-                    lat: -33.7316911,
-                    lng: 150.3119516,
+                    lat: Number(point.latitude),
+                    lng: Number(point.longitude),
                 },
-            };
+            }));
+
+            if (waypoints.length === 0) {
+                Snackbar.show({
+                    text: 'The selected trip has no valid stops.',
+                    duration: Snackbar.LENGTH_SHORT,
+                });
+                return;
+            }
+
+            currentWaypointIndex.current = 0;
 
             const routingOptions = {
                 travelMode: TravelMode.DRIVING,
@@ -119,14 +167,18 @@ export default function navigationMap() {
             };
 
             const routeStatus = await navigationController.setDestinations(
-                [waypoint],
+                [waypoints[0]],
                 { routingOptions, displayOptions }
             );
 
             // Check route status
             console.log('Route status:', routeStatus);
             if (routeStatus !== RouteStatus.OK) {
-                console.error('Could not calculate route:', routeStatus);
+                console.error(
+                    'Could not calculate route. Check GPS, waypoint coordinates, and API authorization:',
+                    routeStatus,
+                    waypoints
+                );
                 return;
             }
 
@@ -154,18 +206,57 @@ export default function navigationMap() {
         } catch (error) {
             console.error('Error starting navigation', error);
         }
-    }, [navigationController, navigationViewController]);
+    }, [navigationController, navigationViewController, selectedPoints]);
 
     // Add Navigation Listeners
     useEffect(() => {
-        setOnArrival((event: ArrivalEvent) => {
-            if (event.isFinalDestination) {
+        setOnArrival(() => {
+            if (currentWaypointIndex.current >= selectedPoints.length - 1) {
             console.log('Final destination reached');
             navigationController.stopGuidance();
             } else {
-            console.log('Continuing to the next destination');
-            navigationController.continueToNextDestination();
-            navigationController.startGuidance();
+            const nextWaypointIndex = currentWaypointIndex.current + 1;
+            const nextPoint = selectedPoints[nextWaypointIndex];
+
+            if (!nextPoint) {
+                navigationController.stopGuidance();
+                return;
+            }
+
+            currentWaypointIndex.current = nextWaypointIndex;
+            console.log('Routing to next selected stop:', nextPoint.name);
+            navigationController.setDestination(
+                {
+                    title: nextPoint.name,
+                    vehicleStopover: false,
+                    position: {
+                        lat: Number(nextPoint.latitude),
+                        lng: Number(nextPoint.longitude),
+                    },
+                },
+                {
+                    routingOptions: {
+                        travelMode: TravelMode.DRIVING,
+                        avoidFerries: false,
+                        avoidTolls: false,
+                    },
+                    displayOptions: { showDestinationMarkers: true },
+                }
+            ).then((nextRouteStatus) => {
+                if (nextRouteStatus !== RouteStatus.OK) {
+                    console.error('Could not calculate next route:', nextRouteStatus);
+                    return;
+                }
+
+                navigationController.startGuidance();
+                if (simulationEnabled) {
+                    navigationController.simulator.simulateLocationsAlongExistingRoute({
+                        speedMultiplier: 5,
+                    });
+                }
+            }).catch((error) => {
+                console.error('Error calculating next route:', error);
+            });
             }
         });
         setOnRouteChanged(() => console.log('Route changed'));
@@ -191,9 +282,11 @@ export default function navigationMap() {
         setOnLocationChanged,
         setOnRawLocationChanged,
         removeAllListeners,
+        selectedPoints,
+        simulationEnabled,
     ]);
 
-    // Initialize the SDK and provide a fake location:
+    // Initialize the SDK, then calculate the route through the selected stops.
     useEffect(() => {
         const setupNavigation = async () => {
             const hasPermission = await requestPermissions();
@@ -205,45 +298,35 @@ export default function navigationMap() {
             console.log('Starting location updates');
             navigationController.startUpdatingLocation();
 
-            console.log('Setting simulated location');
+            if (simulationEnabled && selectedPoints.length > 0) {
+                navigationController.simulator.simulateLocation({
+                    lat: -33.7125,
+                    lng: 150.3119,
+                });
+            }
 
-            navigationController.simulator.simulateLocation({
-                lat: -33.7125,
-                lng: 150.3119,
-            });
-
-            // Give the native Navigation SDK a moment to accept the
-            // simulated location before calculating the route.
-            await new Promise(resolve => setTimeout(resolve, 1000));
-
-            console.log('Starting navigation directly');
-            await startNavigation();
+            setIsNavigationInitialized(true);
         };
 
         setupNavigation();
     }, [
         initializeNavigation,
         navigationController,
-        startNavigation,
+        selectedPoints,
+        simulationEnabled,
     ]);
 
-
-
-    // Respond to hasLocation
-    /*
     useEffect(() => {
-        if (!hasLocation) {
-            return;
+        if (isNavigationInitialized && hasLocation && !hasStartedNavigation.current) {
+            hasStartedNavigation.current = true;
+            startNavigation();
         }
-
-        startNavigation();
-    }, [hasLocation, startNavigation]);
-    */
+    }, [hasLocation, isNavigationInitialized, startNavigation]);
 
     return (
 
         <SafeAreaView style={{ flex: 1 }}>
-            <Text>Turn-by-turn Nagivation Map.</Text>
+            <Text>{tripName ? `${tripName} navigation` : 'Turn-by-turn navigation'}</Text>
 
             <NavigationView
                 style={{ 
@@ -261,7 +344,6 @@ export default function navigationMap() {
                 }}
                 onMapReady={() => console.log('Map is ready')}
                 onRecenterButtonClick={() => console.log('Recenter button clicked')}
-                onMapViewControllerCreated={setMapViewController}
                 onNavigationViewControllerCreated={setNavigationViewController}
             />
         </SafeAreaView>
