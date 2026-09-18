@@ -1,9 +1,10 @@
-import { Platform, Text } from 'react-native';
+import { Platform, Text, TouchableOpacity, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useLocalSearchParams } from 'expo-router';
 import { request, PERMISSIONS, RESULTS } from 'react-native-permissions';
-import { Snackbar } from 'react-native-snackbar';
+import { Snackbar } from 'react-native-snackbar';   // need to fix?
+import { useRouter } from 'expo-router';
 
 import {
   NavigationView,
@@ -14,17 +15,74 @@ import {
   DisplayOptions,
   NavigationViewController,
   CameraPerspective,
+  MapViewController,
 } from '@googlemaps/react-native-navigation-sdk';
+
+const API_URL = process.env.EXPO_PUBLIC_API_URL;
+
+
+
 
 
 export default function NavigationMap() {
 
     const [navigationViewController, setNavigationViewController] = useState<NavigationViewController | null>(null);
+    const [mapViewController, setMapViewController] = useState<MapViewController | null>(null);
     const [hasLocation, setHasLocation] = useState(false);
     const [isNavigationInitialized, setIsNavigationInitialized] = useState(false);
     const hasStartedNavigation = useRef(false);
     const currentWaypointIndex = useRef(0);
     const simulationEnabled = process.env.EXPO_PUBLIC_NAVIGATION_SIMULATION === 'true';
+
+    // for buttons controlling the simulation
+    const [simulationStarted, setSimulationStarted] = useState(false);
+    const [simulationPaused, setSimulationPaused] = useState(false);
+
+    const [venues, setVenues] = useState<Venue[]>([]);
+    const [hotelMarkersVisible, setHotelMarkersVisible] = useState(false);
+
+
+    const [mapReady, setMapReady] = useState(false);
+
+    // for back button
+    const router = useRouter();
+
+
+    // Define the types for the venue data returned from DB
+    type Venue = {
+        name: string;
+        address: string;
+        phone: string;
+        latitude: number;
+        longitude: number;
+        originalPrice: number;
+        specialPrice: number;
+    };
+
+    // Get venues (hotels) from the database
+    useEffect(() => {
+        const loadVenues = async () => {
+            try {
+                const response = await fetch(
+                    `${API_URL}/api/venues/`
+                );
+
+                if (!response.ok) {
+                    throw new Error(`HTTP error: ${response.status}`);
+                }
+
+                const data: Venue[] = await response.json();
+
+                setVenues(data);
+
+                console.log('Venues loaded:', data);
+            } catch (error) {
+                console.error('Failed to load venues:', error);
+            }
+        };
+
+        loadVenues();
+    }, []);
 
     const { points, tripName } = useLocalSearchParams<{
         points?: string;
@@ -196,12 +254,6 @@ export default function NavigationMap() {
             }
 
 
-            // Simulate travelling along the route
-            console.log('Starting route simulation');
-            navigationController.simulator.simulateLocationsAlongExistingRoute({
-                speedMultiplier: 5,
-            });
-
 
         } catch (error) {
             console.error('Error starting navigation', error);
@@ -298,10 +350,11 @@ export default function NavigationMap() {
             console.log('Starting location updates');
             navigationController.startUpdatingLocation();
 
+            // GPS location: Katoomba
             if (simulationEnabled && selectedPoints.length > 0) {
                 navigationController.simulator.simulateLocation({
-                    lat: -33.7125,
-                    lng: 150.3119,
+                    lat: -33.7031,
+                    lng: 150.2907,
                 });
             }
 
@@ -323,15 +376,97 @@ export default function NavigationMap() {
         }
     }, [hasLocation, isNavigationInitialized, startNavigation]);
 
+
+    const startSimulation = () => {
+        console.log('Starting route simulation');
+
+        navigationController.simulator.simulateLocationsAlongExistingRoute({
+            speedMultiplier: 5,
+        });
+
+        setSimulationStarted(true);
+        setSimulationPaused(false);
+    };
+
+    const pauseSimulation = () => {
+        console.log('Pausing route simulation');
+
+        navigationController.simulator.pauseLocationSimulation();
+
+        setSimulationPaused(true);
+    };
+
+    const resumeSimulation = () => {
+        console.log('Resuming route simulation');
+
+        navigationController.simulator.resumeLocationSimulation();
+
+        setSimulationPaused(false);
+    };
+
+    const resetSimulationLocation = () => {
+        console.log('Resetting simulated location');
+
+        navigationController.simulator.stopLocationSimulation();
+
+        // GPS location: Katoomba
+        navigationController.simulator.simulateLocation({
+            lat: -33.7031,
+            lng: 150.2907,
+        });
+
+        setSimulationStarted(false);
+        setSimulationPaused(false);
+    };
+
+    // Add markers to map on button press 
+    const toggleHotelMarkers = async () => {
+        if (!mapViewController) {
+            return;
+        }
+
+        if (hotelMarkersVisible) {
+            // Remove all hotel markers
+            venues.forEach((venue) => {
+                mapViewController.removeMarker(venue.name);
+            });
+
+            setHotelMarkersVisible(false);
+            return;
+        }
+
+        // Add all hotel markers
+        await Promise.all(
+            venues.map((venue) =>
+                mapViewController.addMarker({
+                    id: venue.name,
+
+                    position: {
+                        lat: venue.latitude,
+                        lng: venue.longitude,
+                    },
+
+                    title: venue.name,
+
+                    snippet: `$${venue.specialPrice}`,
+                })
+            )
+        );
+
+        setHotelMarkersVisible(true);
+    };
+
+
+
+
     return (
 
         <SafeAreaView style={{ flex: 1 }}>
-            <Text>{tripName ? `${tripName} navigation` : 'Turn-by-turn navigation'}</Text>
 
             <NavigationView
                 style={{ 
                     flex: 1,
-                    height: '75%'
+                    height: '70%'
                  }}
                 androidStylingOptions={{
                     primaryDayModeThemeColor: '#34eba8',
@@ -345,9 +480,107 @@ export default function NavigationMap() {
                 onMapReady={() => console.log('Map is ready')}
                 onRecenterButtonClick={() => console.log('Recenter button clicked')}
                 onNavigationViewControllerCreated={setNavigationViewController}
+                onMapViewControllerCreated={(controller) => {setMapViewController(controller)
+      }}
             />
+
+            <Text style={{ color: '#12365D', fontWeight: 'bold', textAlign: 'center' }} >
+                {tripName}
+            </Text>
+
+            <View
+                style={{
+                    flexDirection: 'row',
+                    justifyContent: 'space-around',
+                    padding: 10,
+                }}
+            >
+
+                <TouchableOpacity 
+                    onPress={() => router.back()}
+                    style={{
+                        padding: 12,
+                        backgroundColor: '#FFBD00',
+                        borderRadius: 8,
+                    }}
+                >
+                    <Text style={{ color: '#12365D', fontWeight: 'bold' }} >Previous Page</Text>
+                </TouchableOpacity>
+
+                {!simulationStarted && (
+                    <TouchableOpacity
+                        onPress={startSimulation}
+                        style={{
+                            padding: 12,
+                            backgroundColor: '#FFBD00',
+                            borderRadius: 8,
+                        }}
+                    >
+                        <Text style={{ color: '#12365D', fontWeight: 'bold' }} >Start</Text>
+                    </TouchableOpacity>
+                )}
+
+                {simulationStarted && !simulationPaused && (
+                    <TouchableOpacity
+                        onPress={pauseSimulation}
+                        style={{
+                            padding: 11,
+                            backgroundColor: '#FFBD00',
+                            borderRadius: 8,
+                        }}
+                    >
+                        <Text style={{ color: '#12365D', fontWeight: 'bold' }} >Pause</Text>
+                    </TouchableOpacity>
+                )}
+
+                {simulationStarted && simulationPaused && (
+                    <TouchableOpacity
+                        onPress={resumeSimulation}
+                        style={{
+                            padding: 11,
+                            backgroundColor: '#FFBD00',
+                            borderRadius: 8,
+                        }}
+                    >
+                        <Text style={{ color: '#12365D', fontWeight: 'bold' }} >Resume</Text>
+                    </TouchableOpacity>
+                )}
+
+                <TouchableOpacity
+                    onPress={toggleHotelMarkers}
+                    style={{
+                        padding: 11,
+                        backgroundColor: '#FFBD00',
+                        borderRadius: 8,
+                    }}
+                >
+                    <Text
+                        style={{
+                            color: '#12365D',
+                            fontWeight: 'bold',
+                        }}
+                    >
+                        {hotelMarkersVisible ? 'Hide Hotels' : 'Show Hotels'}
+                    </Text>
+                </TouchableOpacity>
+
+                <TouchableOpacity
+                    onPress={resetSimulationLocation}
+                    style={{
+                        padding: 11,
+                        backgroundColor: '#ff3434',
+                        borderRadius: 8,
+                    }}
+                >
+                    <Text style={{ color: '#12365D', fontWeight: 'bold' }} >Reset</Text>
+                </TouchableOpacity>
+
+
+            </View>
+
+
         </SafeAreaView>
-        
+ 
         
     );
 }

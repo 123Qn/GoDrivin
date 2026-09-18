@@ -225,11 +225,11 @@ export default function AdventureDetail() {
               <TouchableOpacity
                 onPress={handleStart}
                 disabled={noPointsSelected}
-                className={`rounded-full px-4 py-2 flex-row items-center ${noPointsSelected ? 'bg-gray-300' : 'bg-[#F4700A]'
+                className={`rounded-full px-4 py-2 flex-row items-center ${noPointsSelected ? 'bg-gray-300' : 'bg-[#FFBD00]'
                   }`}
               >
-                <MaterialCommunityIcons name="compass-outline" size={16} color="#FFFFFF" />
-                <Text className="font-gothic-bold text-xs text-white ml-1">
+                <MaterialCommunityIcons name="compass-outline" size={16} color="#12365D" />
+                <Text className="font-gothic-bold text-xs text-[#12365D] ml-1">
                   Start
                 </Text>
               </TouchableOpacity>
@@ -282,7 +282,7 @@ export default function AdventureDetail() {
                       <Switch
                         value={isEnabled}
                         onValueChange={() => togglePoiEnabled(point.name)}
-                        trackColor={{ false: '#E5E7EB', true: '#F4700A' }}
+                        trackColor={{ false: '#E5E7EB', true: '#FFBD00' }}
                         thumbColor="#ffffff"
                         style={{ marginLeft: 8 }}
                       />
