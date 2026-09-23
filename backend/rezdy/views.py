@@ -23,6 +23,7 @@ from django.utils import timezone
 from allauth.socialaccount.models import SocialAccount
 from django.conf import settings
 
+
 # Used to query all suppliers within a 25km radius
 def rezdy_test(request):
     if request.method != "GET":
