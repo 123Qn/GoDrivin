@@ -1,30 +1,42 @@
-from django.shortcuts import render
-
 import json
-
 import stripe
+
+from decimal import Decimal, InvalidOperation
+
 from django.conf import settings
-from django.http import HttpResponse
-from django.http import JsonResponse
+from django.http import HttpResponse, JsonResponse
 from django.views.decorators.http import require_POST
+from django.views.decorators.csrf import csrf_exempt
 from stripe import StripeClient
-
-
-
 
 
 client = StripeClient(settings.STRIPE_SECRET_KEY)
 
 
+@csrf_exempt  # EXEMPT FOR TESTING PURPOSES ONLY. Don't leave payment APIs unsecured in production
 @require_POST
 def create_checkout_session(request):
     try:
         data = json.loads(request.body)
 
-        # Example only, get booking from database when implemented?
-        booking_id = data["booking_id"]
+        booking_id = data.get("booking_id", "test-booking")
 
-        price = 119.00
+        try:
+            amount = Decimal(str(data["amount"]))
+        except (KeyError, InvalidOperation):
+            return JsonResponse(
+                {"error": "A valid amount is required"},
+                status=400,
+            )
+
+        if amount <= 0:
+            return JsonResponse(
+                {"error": "Amount must be greater than zero"},
+                status=400,
+            )
+
+        # Stripe expects AUD amounts in cents
+        amount_cents = int(amount * 100)
 
         session = client.v1.checkout.sessions.create({
             "mode": "payment",
@@ -35,23 +47,24 @@ def create_checkout_session(request):
                         "currency": "aud",
 
                         "product_data": {
-                            "name": "Hotel booking",
+                            "name": "Test payment",
                         },
 
-                        # Must use cents when using AUD
-                        "unit_amount": int(price * 100),
+                        "unit_amount": amount_cents,
                     },
 
                     "quantity": 1,
                 }
             ],
 
+            # Simple URLs for testing.
+            # Replace these later with your app/site's real URLs.
             "success_url":
-                "{DJANGO_SERVER_URL}/payment/success"
+                "https://example.com/payment/success"
                 "?session_id={CHECKOUT_SESSION_ID}",
 
             "cancel_url":
-                "{DJANGO_SERVER_URL}/payment/cancel",
+                "https://example.com/payment/cancel",
 
             "client_reference_id": str(booking_id),
 

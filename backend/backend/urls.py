@@ -1,5 +1,5 @@
 from django.contrib import admin
-from django.urls import path
+from django.urls import path, include
 
 from rezdy.views import (
     rezdy_test,
@@ -21,8 +21,12 @@ from authenticator.views import (
     VerifySessionView,
 )
 
+
 urlpatterns = [
     path('admin/', admin.site.urls),
+
+    path("", include("payments.urls")),
+
     path("rezdy-test/", rezdy_test),
     path("rezdy-Booking/", rezdy_Booking),
     path("rezdy_Create/", rezdy_createBooking),
