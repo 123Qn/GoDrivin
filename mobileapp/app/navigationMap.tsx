@@ -1,586 +1,463 @@
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Platform, Text, TouchableOpacity, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { useLocalSearchParams } from 'expo-router';
+import { useLocalSearchParams, useRouter } from 'expo-router';
+import { useFocusEffect } from '@react-navigation/native';
 import { request, PERMISSIONS, RESULTS } from 'react-native-permissions';
-import { Snackbar } from 'react-native-snackbar';   // need to fix?
-import { useRouter } from 'expo-router';
+import { Snackbar } from 'react-native-snackbar';
 
 import {
-  NavigationView,
-  useNavigation,
+  CameraPerspective,
+  DisplayOptions,
+  MapViewController,
   NavigationSessionStatus,
+  NavigationView,
+  NavigationViewController,
   RouteStatus,
   TravelMode,
-  DisplayOptions,
-  NavigationViewController,
-  CameraPerspective,
-  MapViewController,
+  type Marker,
+  useNavigation,
 } from '@googlemaps/react-native-navigation-sdk';
 
-const API_URL = process.env.EXPO_PUBLIC_API_URL;
+import { getNearbyHotels, type HotelMapItem } from '@/services/hotelApi';
 
+type TripPoint = {
+  name: string;
+  latitude: number;
+  longitude: number;
+};
 
+const simulationEnabled = process.env.EXPO_PUBLIC_NAVIGATION_SIMULATION === 'true';
 
-
+function markerId(code: string) {
+  return `hotel-${code}`;
+}
 
 export default function NavigationMap() {
-
-    const [navigationViewController, setNavigationViewController] = useState<NavigationViewController | null>(null);
-    const [mapViewController, setMapViewController] = useState<MapViewController | null>(null);
-    const [hasLocation, setHasLocation] = useState(false);
-    const [isNavigationInitialized, setIsNavigationInitialized] = useState(false);
-    const hasStartedNavigation = useRef(false);
-    const currentWaypointIndex = useRef(0);
-    const simulationEnabled = process.env.EXPO_PUBLIC_NAVIGATION_SIMULATION === 'true';
-
-    // for buttons controlling the simulation
-    const [simulationStarted, setSimulationStarted] = useState(false);
-    const [simulationPaused, setSimulationPaused] = useState(false);
-
-    const [venues, setVenues] = useState<Venue[]>([]);
-    const [hotelMarkersVisible, setHotelMarkersVisible] = useState(false);
-
-
-    const [mapReady, setMapReady] = useState(false);
-
-    // for back button
-    const router = useRouter();
-
-
-    // Define the types for the venue data returned from DB
-    type Venue = {
-        name: string;
-        address: string;
-        phone: string;
-        latitude: number;
-        longitude: number;
-        originalPrice: number;
-        specialPrice: number;
-    };
-
-    // Get venues (hotels) from the database
-    useEffect(() => {
-        const loadVenues = async () => {
-            try {
-                const response = await fetch(
-                    `${API_URL}/api/venues/`
-                );
-
-                if (!response.ok) {
-                    throw new Error(`HTTP error: ${response.status}`);
-                }
-
-                const data: Venue[] = await response.json();
-
-                setVenues(data);
-
-                console.log('Venues loaded:', data);
-            } catch (error) {
-                console.error('Failed to load venues:', error);
-            }
-        };
-
-        loadVenues();
-    }, []);
-
-    const { points, tripName } = useLocalSearchParams<{
-        points?: string;
-        tripName?: string;
-    }>();
-
-    const selectedPoints = useMemo(() => {
-        if (!points) return [];
-
-        try {
-            const parsed = JSON.parse(points);
-            return Array.isArray(parsed) ? parsed : [];
-        } catch (error) {
-            console.error('Could not parse selected trip points:', error);
-            return [];
-        }
-    }, [points]);
-
-    const { 
-        navigationController,
-        removeAllListeners,
-        setOnArrival,
-        setOnRouteChanged,
-        setOnNavigationReady,
-        setOnLocationChanged,
-        setOnRawLocationChanged,
-     } = useNavigation();
-
-
-    // Define permission request handler
-    const requestPermissions = async () => {
-        const permission = Platform.OS === 'android' 
-            ? PERMISSIONS.ANDROID.ACCESS_FINE_LOCATION 
-            : PERMISSIONS.IOS.LOCATION_WHEN_IN_USE;
-
-        const result = await request(permission);
-
-        if (result === RESULTS.GRANTED) {
-            return true;
-        } else {
-            Snackbar.show({
-                text: 'Location permissions are required to use navigation.',
-                duration: Snackbar.LENGTH_SHORT,
-            });
-            return false;
-        }
-    };
-
-    // Initialise Navigation    ---------------------------------------------------
-    const initializeNavigation = useCallback(async () => {
-        const termsAccepted = await navigationController.showTermsAndConditionsDialog();
-
-        if (!termsAccepted) {
-            console.log('User declined terms');
-            return false;
-        }
-
-        const status = await navigationController.init();
-
-        switch (status) {
-            case NavigationSessionStatus.OK:
-                console.log('Navigation initialized successfully');
-                return true;
-
-            case NavigationSessionStatus.NOT_AUTHORIZED:
-                console.error('API key not authorized');
-                break;
-
-            case NavigationSessionStatus.TERMS_NOT_ACCEPTED:
-                console.error('Terms not accepted');
-                break;
-
-            case NavigationSessionStatus.LOCATION_PERMISSION_MISSING:
-                console.error('Location permission required');
-                break;
-
-            case NavigationSessionStatus.NETWORK_ERROR:
-                console.error('Network error');
-                break;
-
-            default:
-                console.error('Unknown error:', status);
-        }
-
-        return false;
-    }, [navigationController]);
-
-    // Start Navigation    --------------------------------------------------------
-    const startNavigation = useCallback(async () => {
-        try {
-            if (selectedPoints.length === 0) {
-                Snackbar.show({
-                    text: 'No trip stops were selected.',
-                    duration: Snackbar.LENGTH_SHORT,
-                });
-                return;
-            }
-
-            const validPoints = selectedPoints.filter((point) => (
-                typeof point.name === 'string' &&
-                Number.isFinite(Number(point.latitude)) &&
-                Number.isFinite(Number(point.longitude)) &&
-                Number(point.latitude) >= -90 &&
-                Number(point.latitude) <= 90 &&
-                Number(point.longitude) >= -180 &&
-                Number(point.longitude) <= 180
-            ));
-
-            if (validPoints.length !== selectedPoints.length) {
-                console.error('Invalid selected trip coordinates:', selectedPoints);
-            }
-
-            const waypoints = validPoints.map((point) => ({
-                title: point.name,
-                vehicleStopover: false,
-                position: {
-                    lat: Number(point.latitude),
-                    lng: Number(point.longitude),
-                },
-            }));
-
-            if (waypoints.length === 0) {
-                Snackbar.show({
-                    text: 'The selected trip has no valid stops.',
-                    duration: Snackbar.LENGTH_SHORT,
-                });
-                return;
-            }
-
-            currentWaypointIndex.current = 0;
-
-            const routingOptions = {
-                travelMode: TravelMode.DRIVING,
-                avoidFerries: false,
-                avoidTolls: false,
-            };
-
-            const displayOptions: DisplayOptions = {
-                showDestinationMarkers: true,
-            };
-
-            const routeStatus = await navigationController.setDestinations(
-                [waypoints[0]],
-                { routingOptions, displayOptions }
-            );
-
-            // Check route status
-            console.log('Route status:', routeStatus);
-            if (routeStatus !== RouteStatus.OK) {
-                console.error(
-                    'Could not calculate route. Check GPS, waypoint coordinates, and API authorization:',
-                    routeStatus,
-                    waypoints
-                );
-                return;
-            }
-
-
-            // Begin turn-by-turn guidance
-            console.log('Starting guidance');
-            await navigationController.startGuidance();
-
-            // Set up camera
-            if (navigationViewController) {
-                await navigationViewController.setNavigationUIEnabled(true);
-                await navigationViewController.setFollowingPerspective(
-                    CameraPerspective.TILTED
-                );
-            }
-
-
-
-        } catch (error) {
-            console.error('Error starting navigation', error);
-        }
-    }, [navigationController, navigationViewController, selectedPoints]);
-
-    // Add Navigation Listeners
-    useEffect(() => {
-        setOnArrival(() => {
-            if (currentWaypointIndex.current >= selectedPoints.length - 1) {
-            console.log('Final destination reached');
-            navigationController.stopGuidance();
-            } else {
-            const nextWaypointIndex = currentWaypointIndex.current + 1;
-            const nextPoint = selectedPoints[nextWaypointIndex];
-
-            if (!nextPoint) {
-                navigationController.stopGuidance();
-                return;
-            }
-
-            currentWaypointIndex.current = nextWaypointIndex;
-            console.log('Routing to next selected stop:', nextPoint.name);
-            navigationController.setDestination(
-                {
-                    title: nextPoint.name,
-                    vehicleStopover: false,
-                    position: {
-                        lat: Number(nextPoint.latitude),
-                        lng: Number(nextPoint.longitude),
-                    },
-                },
-                {
-                    routingOptions: {
-                        travelMode: TravelMode.DRIVING,
-                        avoidFerries: false,
-                        avoidTolls: false,
-                    },
-                    displayOptions: { showDestinationMarkers: true },
-                }
-            ).then((nextRouteStatus) => {
-                if (nextRouteStatus !== RouteStatus.OK) {
-                    console.error('Could not calculate next route:', nextRouteStatus);
-                    return;
-                }
-
-                navigationController.startGuidance();
-                if (simulationEnabled) {
-                    navigationController.simulator.simulateLocationsAlongExistingRoute({
-                        speedMultiplier: 5,
-                    });
-                }
-            }).catch((error) => {
-                console.error('Error calculating next route:', error);
-            });
-            }
-        });
-        setOnRouteChanged(() => console.log('Route changed'));
-        setOnNavigationReady(() => console.log('Navigation ready'));
-
-        setOnLocationChanged((location) => {
-            console.log('Location:', location);
-            setHasLocation(true);
-        });
-
-        setOnRawLocationChanged((event) => {
-            console.log('RAW location:', event);
-        });
-
-        // On cleanup, removeAllListeners() clears all at once.
-        // Alternatively, clear individual listeners: setOnArrival(null)
-        return () => removeAllListeners();
-        }, [
-        navigationController,
-        setOnArrival,
-        setOnRouteChanged,
-        setOnNavigationReady,
-        setOnLocationChanged,
-        setOnRawLocationChanged,
-        removeAllListeners,
-        selectedPoints,
-        simulationEnabled,
-    ]);
-
-    // Initialize the SDK, then calculate the route through the selected stops.
-    useEffect(() => {
-        const setupNavigation = async () => {
-            const hasPermission = await requestPermissions();
-            if (!hasPermission) return;
-
-            const initialized = await initializeNavigation();
-            if (!initialized) return;
-
-            console.log('Starting location updates');
-            navigationController.startUpdatingLocation();
-
-            // GPS location: Katoomba
-            if (simulationEnabled && selectedPoints.length > 0) {
-                navigationController.simulator.simulateLocation({
-                    lat: -33.7031,
-                    lng: 150.2907,
-                });
-            }
-
-            setIsNavigationInitialized(true);
-        };
-
-        setupNavigation();
-    }, [
-        initializeNavigation,
-        navigationController,
-        selectedPoints,
-        simulationEnabled,
-    ]);
-
-    useEffect(() => {
-        if (isNavigationInitialized && hasLocation && !hasStartedNavigation.current) {
-            hasStartedNavigation.current = true;
-            startNavigation();
-        }
-    }, [hasLocation, isNavigationInitialized, startNavigation]);
-
-
-    const startSimulation = () => {
-        console.log('Starting route simulation');
-
-        navigationController.simulator.simulateLocationsAlongExistingRoute({
-            speedMultiplier: 5,
-        });
-
-        setSimulationStarted(true);
-        setSimulationPaused(false);
-    };
-
-    const pauseSimulation = () => {
-        console.log('Pausing route simulation');
-
-        navigationController.simulator.pauseLocationSimulation();
-
-        setSimulationPaused(true);
-    };
-
-    const resumeSimulation = () => {
-        console.log('Resuming route simulation');
-
-        navigationController.simulator.resumeLocationSimulation();
-
-        setSimulationPaused(false);
-    };
-
-    const resetSimulationLocation = () => {
-        console.log('Resetting simulated location');
-
-        navigationController.simulator.stopLocationSimulation();
-
-        // GPS location: Katoomba
-        navigationController.simulator.simulateLocation({
-            lat: -33.7031,
-            lng: 150.2907,
-        });
-
-        setSimulationStarted(false);
-        setSimulationPaused(false);
-    };
-
-    // Add markers to map on button press 
-    const toggleHotelMarkers = async () => {
-        if (!mapViewController) {
-            return;
-        }
-
-        if (hotelMarkersVisible) {
-            // Remove all hotel markers
-            venues.forEach((venue) => {
-                mapViewController.removeMarker(venue.name);
-            });
-
-            setHotelMarkersVisible(false);
-            return;
-        }
-
-        // Add all hotel markers
-        await Promise.all(
-            venues.map((venue) =>
-                mapViewController.addMarker({
-                    id: venue.name,
-
-                    position: {
-                        lat: venue.latitude,
-                        lng: venue.longitude,
-                    },
-
-                    title: venue.name,
-
-                    snippet: `$${venue.specialPrice}`,
-                })
-            )
+  const router = useRouter();
+  const { points, tripName } = useLocalSearchParams<{
+    points?: string;
+    tripName?: string;
+  }>();
+
+  const [navigationViewController, setNavigationViewController] =
+    useState<NavigationViewController | null>(null);
+  const [mapViewController, setMapViewController] = useState<MapViewController | null>(null);
+  const [mapReady, setMapReady] = useState(false);
+  const [hasLocation, setHasLocation] = useState(false);
+  const [isNavigationInitialized, setIsNavigationInitialized] = useState(false);
+  const [hotels, setHotels] = useState<HotelMapItem[]>([]);
+  const [simulationStarted, setSimulationStarted] = useState(false);
+  const [simulationPaused, setSimulationPaused] = useState(false);
+
+  const hasStartedNavigation = useRef(false);
+  const currentWaypointIndex = useRef(0);
+  const pausedForHotel = useRef(false);
+  const mounted = useRef(true);
+
+  const {
+    navigationController,
+    removeAllListeners,
+    setOnArrival,
+    setOnRouteChanged,
+    setOnNavigationReady,
+    setOnLocationChanged,
+    setOnRawLocationChanged,
+  } = useNavigation();
+
+  const selectedPoints = useMemo<TripPoint[]>(() => {
+    if (!points) return [];
+    try {
+      const parsed = JSON.parse(points);
+      if (!Array.isArray(parsed)) return [];
+      return parsed
+        .map((point) => ({
+          name: String(point.name ?? ''),
+          latitude: Number(point.latitude),
+          longitude: Number(point.longitude),
+        }))
+        .filter(
+          (point) =>
+            point.name.length > 0 &&
+            Number.isFinite(point.latitude) &&
+            Number.isFinite(point.longitude) &&
+            point.latitude >= -90 &&
+            point.latitude <= 90 &&
+            point.longitude >= -180 &&
+            point.longitude <= 180,
         );
+    } catch (error) {
+      console.error('Could not parse selected trip points:', error);
+      return [];
+    }
+  }, [points]);
 
-        setHotelMarkersVisible(true);
+  const hotelByMarkerId = useMemo(() => {
+    return new Map(hotels.map((hotel) => [markerId(hotel.code), hotel]));
+  }, [hotels]);
+
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
     };
+  }, []);
 
+  const requestPermissions = useCallback(async () => {
+    const permission =
+      Platform.OS === 'android'
+        ? PERMISSIONS.ANDROID.ACCESS_FINE_LOCATION
+        : PERMISSIONS.IOS.LOCATION_WHEN_IN_USE;
+    const result = await request(permission);
+    if (result === RESULTS.GRANTED) return true;
 
+    Snackbar.show({
+      text: 'Location permissions are required to use navigation.',
+      duration: Snackbar.LENGTH_SHORT,
+    });
+    return false;
+  }, []);
 
+  const initializeNavigation = useCallback(async () => {
+    const alreadyAccepted = await navigationController.areTermsAccepted();
+    if (!alreadyAccepted) {
+      const accepted = await navigationController.showTermsAndConditionsDialog();
+      if (!accepted) return false;
+    }
 
-    return (
+    const status = await navigationController.init();
+    if (status === NavigationSessionStatus.OK) return true;
 
-        <SafeAreaView style={{ flex: 1 }}>
+    console.error('Navigation initialization failed:', status);
+    return false;
+  }, [navigationController]);
 
-            <NavigationView
-                style={{ 
-                    flex: 1,
-                    height: '70%'
-                 }}
-                androidStylingOptions={{
-                    primaryDayModeThemeColor: '#34eba8',
-                    headerDistanceValueTextColor: '#76b5c5',
-                    headerInstructionsFirstRowTextSize: '20f',
-                }}
-                iOSStylingOptions={{
-                    navigationHeaderPrimaryBackgroundColor: '#34eba8',
-                    navigationHeaderDistanceValueTextColor: '#76b5c5',
-                }}
-                onMapReady={() => console.log('Map is ready')}
-                onRecenterButtonClick={() => console.log('Recenter button clicked')}
-                onNavigationViewControllerCreated={setNavigationViewController}
-                onMapViewControllerCreated={(controller) => {setMapViewController(controller)
-      }}
-            />
+  const routingOptions = useMemo(
+    () => ({
+      travelMode: TravelMode.DRIVING,
+      avoidFerries: false,
+      avoidTolls: false,
+    }),
+    [],
+  );
 
-            <Text style={{ color: '#12365D', fontWeight: 'bold', textAlign: 'center' }} >
-                {tripName}
-            </Text>
+  const displayOptions: DisplayOptions = useMemo(
+    () => ({ showDestinationMarkers: true }),
+    [],
+  );
 
-            <View
-                style={{
-                    flexDirection: 'row',
-                    justifyContent: 'space-around',
-                    padding: 10,
-                }}
-            >
+  const startNavigation = useCallback(async () => {
+    if (!selectedPoints.length) {
+      Snackbar.show({ text: 'No valid trip stops were selected.', duration: Snackbar.LENGTH_SHORT });
+      return;
+    }
 
-                <TouchableOpacity 
-                    onPress={() => router.back()}
-                    style={{
-                        padding: 12,
-                        backgroundColor: '#FFBD00',
-                        borderRadius: 8,
-                    }}
-                >
-                    <Text style={{ color: '#12365D', fontWeight: 'bold' }} >Previous Page</Text>
-                </TouchableOpacity>
+    const waypoints = selectedPoints.map((point) => ({
+      title: point.name,
+      // These POIs are actual stops. Using false makes them pass-through waypoints,
+      // which is less reliable for arrival handling and multi-stop trips.
+      vehicleStopover: true,
+      position: { lat: point.latitude, lng: point.longitude },
+    }));
 
-                {!simulationStarted && (
-                    <TouchableOpacity
-                        onPress={startSimulation}
-                        style={{
-                            padding: 12,
-                            backgroundColor: '#FFBD00',
-                            borderRadius: 8,
-                        }}
-                    >
-                        <Text style={{ color: '#12365D', fontWeight: 'bold' }} >Start</Text>
-                    </TouchableOpacity>
-                )}
+    try {
+      currentWaypointIndex.current = 0;
+      const routeStatus = await navigationController.setDestinations(waypoints, {
+        routingOptions,
+        displayOptions,
+      });
 
-                {simulationStarted && !simulationPaused && (
-                    <TouchableOpacity
-                        onPress={pauseSimulation}
-                        style={{
-                            padding: 11,
-                            backgroundColor: '#FFBD00',
-                            borderRadius: 8,
-                        }}
-                    >
-                        <Text style={{ color: '#12365D', fontWeight: 'bold' }} >Pause</Text>
-                    </TouchableOpacity>
-                )}
+      console.log('Multi-stop route status:', routeStatus, waypoints);
+      if (routeStatus !== RouteStatus.OK) {
+        hasStartedNavigation.current = false;
+        Snackbar.show({
+          text: `Could not calculate this route (${String(routeStatus)}).`,
+          duration: Snackbar.LENGTH_LONG,
+        });
+        return;
+      }
 
-                {simulationStarted && simulationPaused && (
-                    <TouchableOpacity
-                        onPress={resumeSimulation}
-                        style={{
-                            padding: 11,
-                            backgroundColor: '#FFBD00',
-                            borderRadius: 8,
-                        }}
-                    >
-                        <Text style={{ color: '#12365D', fontWeight: 'bold' }} >Resume</Text>
-                    </TouchableOpacity>
-                )}
+      await navigationController.startGuidance();
+      if (navigationViewController) {
+        await navigationViewController.setNavigationUIEnabled(true);
+        await navigationViewController.setFollowingPerspective(CameraPerspective.TILTED);
+      }
+    } catch (error) {
+      hasStartedNavigation.current = false;
+      console.error('Error starting multi-stop navigation:', error);
+    }
+  }, [
+    displayOptions,
+    navigationController,
+    navigationViewController,
+    routingOptions,
+    selectedPoints,
+  ]);
 
-                <TouchableOpacity
-                    onPress={toggleHotelMarkers}
-                    style={{
-                        padding: 11,
-                        backgroundColor: '#FFBD00',
-                        borderRadius: 8,
-                    }}
-                >
-                    <Text
-                        style={{
-                            color: '#12365D',
-                            fontWeight: 'bold',
-                        }}
-                    >
-                        {hotelMarkersVisible ? 'Hide Hotels' : 'Show Hotels'}
-                    </Text>
-                </TouchableOpacity>
+  // SDK lifecycle: permission -> init -> location updates -> first valid location -> route.
+  useEffect(() => {
+    let active = true;
 
-                <TouchableOpacity
-                    onPress={resetSimulationLocation}
-                    style={{
-                        padding: 11,
-                        backgroundColor: '#ff3434',
-                        borderRadius: 8,
-                    }}
-                >
-                    <Text style={{ color: '#12365D', fontWeight: 'bold' }} >Reset</Text>
-                </TouchableOpacity>
+    async function setupNavigation() {
+      const hasPermission = await requestPermissions();
+      if (!active || !hasPermission) return;
 
+      const initialized = await initializeNavigation();
+      if (!active || !initialized) return;
 
-            </View>
+      await navigationController.startUpdatingLocation();
+      if (!active) return;
 
+      if (simulationEnabled && selectedPoints.length > 0) {
+        navigationController.simulator.simulateLocation({
+          lat: -33.7031,
+          lng: 150.2907,
+        });
+      }
 
-        </SafeAreaView>
- 
-        
+      if (mounted.current) setIsNavigationInitialized(true);
+    }
+
+    setupNavigation().catch((error) => console.error('Navigation setup failed:', error));
+    return () => {
+      active = false;
+    };
+  }, [initializeNavigation, navigationController, requestPermissions, selectedPoints.length]);
+
+  useEffect(() => {
+    setOnArrival(async (event) => {
+      console.log('Arrival event:', event);
+      if (event.isFinalDestination) {
+        await navigationController.stopGuidance();
+        return;
+      }
+
+      currentWaypointIndex.current += 1;
+      const next = await navigationController.continueToNextDestination();
+      console.log('Continue to next destination:', next);
+      if (next.routeStatus !== RouteStatus.OK) {
+        console.error('Could not continue multi-stop route:', next.routeStatus);
+        return;
+      }
+
+      await navigationController.startGuidance();
+      if (simulationEnabled && simulationStarted) {
+        navigationController.simulator.simulateLocationsAlongExistingRoute({ speedMultiplier: 5 });
+      }
+    });
+    setOnRouteChanged(() => console.log('Route changed'));
+    setOnNavigationReady(() => console.log('Navigation ready'));
+    setOnLocationChanged(() => {
+      if (mounted.current) setHasLocation(true);
+    });
+    setOnRawLocationChanged((event) => console.log('Raw location:', event));
+
+    return () => removeAllListeners();
+  }, [
+    navigationController,
+    removeAllListeners,
+    setOnArrival,
+    setOnLocationChanged,
+    setOnNavigationReady,
+    setOnRawLocationChanged,
+    setOnRouteChanged,
+    simulationStarted,
+  ]);
+
+  useEffect(() => {
+    if (isNavigationInitialized && hasLocation && !hasStartedNavigation.current) {
+      hasStartedNavigation.current = true;
+      startNavigation();
+    }
+  }, [hasLocation, isNavigationInitialized, startNavigation]);
+
+  // Load Hotelbeds availability around the middle of the selected road trip.
+  useEffect(() => {
+    if (!selectedPoints.length) return;
+    let active = true;
+
+    const centre = selectedPoints.reduce(
+      (sum, point) => ({
+        latitude: sum.latitude + point.latitude / selectedPoints.length,
+        longitude: sum.longitude + point.longitude / selectedPoints.length,
+      }),
+      { latitude: 0, longitude: 0 },
     );
+
+    getNearbyHotels(centre.latitude, centre.longitude)
+      .then((items) => {
+        if (active && mounted.current) setHotels(items);
+      })
+      .catch((error) => console.error('Failed to load Hotelbeds hotels:', error));
+
+    return () => {
+      active = false;
+    };
+  }, [selectedPoints]);
+
+  // Hotels are part of the navigation experience, so draw them automatically once
+  // both the native map and Hotelbeds result are ready.
+  useEffect(() => {
+    if (!mapReady || !mapViewController || !hotels.length) return;
+    let cancelled = false;
+
+    async function drawHotels() {
+      for (const hotel of hotels) {
+        if (cancelled) return;
+        await mapViewController.addMarker({
+          id: markerId(hotel.code),
+          position: { lat: hotel.latitude, lng: hotel.longitude },
+          title: hotel.name,
+          snippet:
+            hotel.price == null
+              ? 'Tap to view hotel'
+              : `${hotel.currency ?? ''} $${hotel.price.toFixed(0)} · tap to view`,
+        });
+      }
+    }
+
+    drawHotels().catch((error) => console.error('Could not draw hotel markers:', error));
+    return () => {
+      cancelled = true;
+      hotels.forEach((hotel) => mapViewController.removeMarker(markerId(hotel.code)));
+    };
+  }, [hotels, mapReady, mapViewController]);
+
+  const openHotel = useCallback(
+    async (marker: Marker) => {
+      const hotel = hotelByMarkerId.get(marker.id);
+      if (!hotel) return;
+
+      pausedForHotel.current = true;
+      try {
+        await navigationController.stopGuidance();
+        if (simulationEnabled && simulationStarted && !simulationPaused) {
+          navigationController.simulator.pauseLocationSimulation();
+          setSimulationPaused(true);
+        }
+      } catch (error) {
+        console.warn('Could not pause navigation before opening hotel:', error);
+      }
+
+      router.push({
+        pathname: '/hotelDetail',
+        params: {
+          hotelCode: hotel.code,
+          checkIn: hotel.checkIn ?? '',
+          checkOut: hotel.checkOut ?? '',
+          hotelName: hotel.name,
+        },
+      });
+    },
+    [hotelByMarkerId, navigationController, router, simulationPaused, simulationStarted],
+  );
+
+  // Returning from hotel/product flow resumes the same route instead of building a
+  // second navigation session.
+  useFocusEffect(
+    useCallback(() => {
+      if (!pausedForHotel.current) return;
+      pausedForHotel.current = false;
+
+      navigationController.startGuidance().catch((error) =>
+        console.error('Could not resume guidance:', error),
+      );
+      if (simulationEnabled && simulationStarted) {
+        navigationController.simulator.resumeLocationSimulation();
+        setSimulationPaused(false);
+      }
+    }, [navigationController, simulationStarted]),
+  );
+
+  const startSimulation = () => {
+    navigationController.simulator.simulateLocationsAlongExistingRoute({ speedMultiplier: 5 });
+    setSimulationStarted(true);
+    setSimulationPaused(false);
+  };
+
+  const pauseSimulation = () => {
+    navigationController.simulator.pauseLocationSimulation();
+    setSimulationPaused(true);
+  };
+
+  const resumeSimulation = () => {
+    navigationController.simulator.resumeLocationSimulation();
+    setSimulationPaused(false);
+  };
+
+  const resetSimulationLocation = () => {
+    navigationController.simulator.stopLocationSimulation();
+    navigationController.simulator.simulateLocation({ lat: -33.7031, lng: 150.2907 });
+    setSimulationStarted(false);
+    setSimulationPaused(false);
+  };
+
+  return (
+    <SafeAreaView style={{ flex: 1 }}>
+      <NavigationView
+        style={{ flex: 1 }}
+        androidStylingOptions={{
+          primaryDayModeThemeColor: '#34eba8',
+          headerDistanceValueTextColor: '#76b5c5',
+          headerInstructionsFirstRowTextSize: '20f',
+        }}
+        iOSStylingOptions={{
+          navigationHeaderPrimaryBackgroundColor: '#34eba8',
+          navigationHeaderDistanceValueTextColor: '#76b5c5',
+        }}
+        onMapReady={() => setMapReady(true)}
+        onMarkerClick={openHotel}
+        onMarkerInfoWindowTapped={openHotel}
+        onRecenterButtonClick={() => console.log('Recenter button clicked')}
+        onNavigationViewControllerCreated={setNavigationViewController}
+        onMapViewControllerCreated={setMapViewController}
+      />
+
+      <Text style={{ color: '#12365D', fontWeight: 'bold', textAlign: 'center', paddingTop: 6 }}>
+        {tripName}
+      </Text>
+      <Text style={{ color: '#64748b', textAlign: 'center', fontSize: 12 }}>
+        {hotels.length ? `${hotels.length} bookable hotels shown on route` : 'Loading hotels…'}
+      </Text>
+
+      <View style={{ flexDirection: 'row', justifyContent: 'space-around', padding: 10 }}>
+        <TouchableOpacity
+          onPress={() => router.back()}
+          style={{ padding: 11, backgroundColor: '#FFBD00', borderRadius: 8 }}
+        >
+          <Text style={{ color: '#12365D', fontWeight: 'bold' }}>Back</Text>
+        </TouchableOpacity>
+
+        {!simulationStarted ? (
+          <TouchableOpacity
+            onPress={startSimulation}
+            style={{ padding: 11, backgroundColor: '#FFBD00', borderRadius: 8 }}
+          >
+            <Text style={{ color: '#12365D', fontWeight: 'bold' }}>Simulate</Text>
+          </TouchableOpacity>
+        ) : simulationPaused ? (
+          <TouchableOpacity
+            onPress={resumeSimulation}
+            style={{ padding: 11, backgroundColor: '#FFBD00', borderRadius: 8 }}
+          >
+            <Text style={{ color: '#12365D', fontWeight: 'bold' }}>Resume</Text>
+          </TouchableOpacity>
+        ) : (
+          <TouchableOpacity
+            onPress={pauseSimulation}
+            style={{ padding: 11, backgroundColor: '#FFBD00', borderRadius: 8 }}
+          >
+            <Text style={{ color: '#12365D', fontWeight: 'bold' }}>Pause</Text>
+          </TouchableOpacity>
+        )}
+
+        <TouchableOpacity
+          onPress={resetSimulationLocation}
+          style={{ padding: 11, backgroundColor: '#ff6b6b', borderRadius: 8 }}
+        >
+          <Text style={{ color: '#12365D', fontWeight: 'bold' }}>Reset</Text>
+        </TouchableOpacity>
+      </View>
+    </SafeAreaView>
+  );
 }
