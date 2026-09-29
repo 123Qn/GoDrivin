@@ -60,7 +60,7 @@ def create_checkout_session(request):
             # Simple URLs for testing.
             # Replace these later with your app/site's real URLs.
             "success_url":
-                "https://example.com/payment/success"
+                f"{settings.DJANGO_SERVER_URL}/api/payment/success/"
                 "?session_id={CHECKOUT_SESSION_ID}",
 
             "cancel_url":
@@ -119,3 +119,41 @@ def stripe_webhook(request):
 
 
     return HttpResponse(status=200)
+
+# The success page after a successful stripe payment
+def payment_success(request):
+    session_id = request.GET.get("session_id", "")
+
+    app_url = (
+        f"godrivin://payment-success"
+        f"?session_id={session_id}"
+    )
+
+    html = f"""
+    <!DOCTYPE html>
+    <html>
+        <head>
+            <title>Payment Successful</title>
+
+            <script>
+                window.onload = function() {{
+                    window.location.href = "{app_url}";
+                }};
+            </script>
+        </head>
+
+        <body>
+            <h1>Payment successful</h1>
+
+            <p>Your payment has been completed successfully.</p>
+
+            <p>
+                <a href="{app_url}">
+                    Return to Go Drivin
+                </a>
+            </p>
+        </body>
+    </html>
+    """
+
+    return HttpResponse(html)
