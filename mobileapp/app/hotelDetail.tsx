@@ -1,0 +1,154 @@
+import { useEffect, useState } from 'react';
+import {
+  ActivityIndicator,
+  Image,
+  ScrollView,
+  Text,
+  TouchableOpacity,
+  View,
+} from 'react-native';
+import { Stack, router, useLocalSearchParams } from 'expo-router';
+import { Ionicons } from '@expo/vector-icons';
+
+import { getHotelDetail, type HotelDetail } from '@/services/hotelApi';
+
+export default function HotelDetailScreen() {
+  const { hotelCode, checkIn, checkOut, hotelName } = useLocalSearchParams<{
+    hotelCode: string;
+    checkIn?: string;
+    checkOut?: string;
+    hotelName?: string;
+  }>();
+
+  const [hotel, setHotel] = useState<HotelDetail | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    setLoading(true);
+    setError(null);
+
+    getHotelDetail(hotelCode, checkIn || undefined, checkOut || undefined)
+      .then((data) => {
+        if (active) setHotel(data);
+      })
+      .catch((err) => {
+        if (active) setError(err instanceof Error ? err.message : 'Could not load hotel');
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [checkIn, checkOut, hotelCode]);
+
+  const header = {
+    headerShown: true,
+    headerTitle: hotelName || 'Hotel',
+    headerStyle: { backgroundColor: '#0B2E5C' },
+    headerTintColor: '#fff',
+    headerTitleAlign: 'center' as const,
+    headerLeft: () => (
+      <TouchableOpacity
+        onPress={() => router.back()}
+        style={{ flexDirection: 'row', alignItems: 'center', paddingHorizontal: 8 }}
+      >
+        <Ionicons name="arrow-back" size={20} color="#fff" />
+        <Text style={{ color: '#fff', marginLeft: 4, fontWeight: '700' }}>Navigation</Text>
+      </TouchableOpacity>
+    ),
+  };
+
+  if (loading) {
+    return (
+      <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: '#fff' }}>
+        <Stack.Screen options={header} />
+        <ActivityIndicator size="large" color="#0B2E5C" />
+        <Text style={{ marginTop: 12, color: '#64748b' }}>Loading hotel details…</Text>
+      </View>
+    );
+  }
+
+  if (error || !hotel) {
+    return (
+      <View style={{ flex: 1, padding: 24, alignItems: 'center', justifyContent: 'center', backgroundColor: '#fff' }}>
+        <Stack.Screen options={header} />
+        <Text style={{ color: '#64748b', textAlign: 'center' }}>{error ?? 'Hotel not found.'}</Text>
+        <TouchableOpacity
+          onPress={() => router.back()}
+          style={{ marginTop: 20, backgroundColor: '#0B2E5C', borderRadius: 10, paddingHorizontal: 20, paddingVertical: 12 }}
+        >
+          <Text style={{ color: '#fff', fontWeight: '700' }}>Back to navigation</Text>
+        </TouchableOpacity>
+      </View>
+    );
+  }
+
+  const priceText =
+    hotel.price == null
+      ? 'Price available after rate check'
+      : `${hotel.currency ?? ''} $${hotel.price.toFixed(2)}`;
+
+  return (
+    <View style={{ flex: 1, backgroundColor: '#fff' }}>
+      <Stack.Screen options={header} />
+      <ScrollView>
+        {hotel.imageUrl ? (
+          <Image source={{ uri: hotel.imageUrl }} style={{ width: '100%', height: 240 }} resizeMode="cover" />
+        ) : (
+          <View style={{ height: 200, backgroundColor: '#e2e8f0', alignItems: 'center', justifyContent: 'center' }}>
+            <Ionicons name="bed-outline" size={52} color="#64748b" />
+          </View>
+        )}
+
+        <View style={{ padding: 20 }}>
+          <Text style={{ fontSize: 25, fontWeight: '800', color: '#0B2E5C' }}>{hotel.name}</Text>
+          {!!hotel.categoryName && (
+            <Text style={{ color: '#64748b', marginTop: 4 }}>{hotel.categoryName}</Text>
+          )}
+          {!!hotel.address && (
+            <Text style={{ color: '#475569', marginTop: 10 }}>{hotel.address}</Text>
+          )}
+
+          <View style={{ marginTop: 18, backgroundColor: '#fff7d6', borderRadius: 12, padding: 14 }}>
+            <Text style={{ fontSize: 18, fontWeight: '800', color: '#0B2E5C' }}>{priceText}</Text>
+            {hotel.checkIn && hotel.checkOut ? (
+              <Text style={{ color: '#475569', marginTop: 4 }}>
+                {hotel.checkIn} → {hotel.checkOut} · 2 adults
+              </Text>
+            ) : (
+              <Text style={{ color: '#475569', marginTop: 4 }}>Demo availability</Text>
+            )}
+          </View>
+
+          {!!hotel.description && (
+            <Text style={{ color: '#475569', lineHeight: 22, marginTop: 20 }}>{hotel.description}</Text>
+          )}
+
+          <TouchableOpacity
+            onPress={() =>
+              router.push({
+                pathname: '/hotelBooking',
+                params: {
+                  hotelCode: hotel.code,
+                  hotelName: hotel.name,
+                  rateKey: hotel.rateKey ?? '',
+                  checkIn: hotel.checkIn ?? '',
+                  checkOut: hotel.checkOut ?? '',
+                  price: hotel.price == null ? '' : String(hotel.price),
+                  currency: hotel.currency ?? '',
+                },
+              })
+            }
+            style={{ marginTop: 26, backgroundColor: '#0B2E5C', borderRadius: 12, paddingVertical: 16, alignItems: 'center' }}
+          >
+            <Text style={{ color: '#fff', fontWeight: '800', fontSize: 16 }}>Continue to booking</Text>
+          </TouchableOpacity>
+        </View>
+      </ScrollView>
+    </View>
+  );
+}
