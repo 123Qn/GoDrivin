@@ -9,9 +9,12 @@ import {
   Alert,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { useRouter, useLocalSearchParams } from 'expo-router';
+
 
 export default function BasicScreenTemplate() {
-    //const [inputValue, setInputValue] = useState('');
+    const router = useRouter();
+
     const paymentAmount = 105;
 
 
@@ -70,38 +73,59 @@ export default function BasicScreenTemplate() {
 
 
   return (
-    <SafeAreaView>      
+    <View>
 
-        <ScrollView>
+        <View className="bg-[#0B2E5C] pt-14 pb-4 px-4 flex-row items-center">
 
-            <View>
-                <Text className="self-center font-gothic-bold text-[#222] text-[20px] tracking-[0.5px]">Stripe - Test Payment</Text>
-            </View>
-
-            <View 
-                className="items-center"
-                style={{
-                    justifyContent: 'space-around',
-                    padding: 10,
-                }}
+            <TouchableOpacity onPress={() => router.navigate('/')} className="w-16 z-10">
+                <Text className="font-gothic text-white text-base">Back</Text>
+            </TouchableOpacity>
+            
+            <Text
+                pointerEvents="none"
+                className="font-gothic-bold text-white flex-1 text-center -ml-16 text-[18px]"
             >
-                <Text className="font-gothic-bold text-[#222] text-[14px] tracking-[0.5px]">Amount: </Text>
-                
-                <Text className="font-gothic-bold text-[#222] text-[14px] tracking-[0.5px]">${paymentAmount} </Text>
+                Stripe Test
+            </Text>
 
-            </View>
+        </View>
 
-            <View>
-                <TouchableOpacity 
-                    className="self-start self-center bg-[#F4B400] py-3 px-6 rounded-[20px]"
-                    onPress={handlePayPress}
+        <SafeAreaView>      
+
+            <ScrollView>
+
+                <View>
+                    <Text className="self-center font-gothic-bold text-[#12365D] text-[20px] tracking-[0.5px]">Stripe - Test Payment</Text>
+                </View>
+
+                <View 
+                    className="items-center"
+                    style={{
+                        justifyContent: 'space-around',
+                        padding: 10,
+                    }}
                 >
-                    <Text className="font-gothic-bold text-[#222] text-[14px] tracking-[0.5px]">Pay Now</Text>
-                </TouchableOpacity>
-            </View>
 
-        </ScrollView>
+                    <Text className="font-gothic-bold text-[#12365D] text-[16px] tracking-[0.5px]">Amount: </Text>
+                    
+                    <Text className="font-gothic-bold text-[#12365D] text-[16px] tracking-[0.5px]">${paymentAmount} </Text>
 
-    </SafeAreaView>
+                </View>
+
+                <View>
+                    <TouchableOpacity 
+                        className="self-start self-center bg-[#FFBD00] py-3 px-6 rounded-[20px]"
+                        onPress={handlePayPress}
+                    >
+                        <Text className="font-gothic-bold text-[#12365D] text-[16px] tracking-[0.5px]">Pay Now</Text>
+                    </TouchableOpacity>
+                </View>
+
+            </ScrollView>
+
+        </SafeAreaView>
+    </View>
+
+
   );
 }
