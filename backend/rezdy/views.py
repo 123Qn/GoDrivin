@@ -1,6 +1,7 @@
 from django.shortcuts import render
 from .models import Product, ProductPriceOption, ProductBookingField, ProductImage, ProductLocationAddress, Booking, User
 from .models import ParticipatingVenue, RoadTrip
+from .hotelbeds import nearby_hotels, hotel_detail
 
 
 # Create your views here.
@@ -330,6 +331,47 @@ def venues(request):
     return JsonResponse(data, safe=False)
 
 
+def hotelbeds_nearby(request):
+    """Return Hotelbeds availability around the requested map centre.
+
+    Falls back to ParticipatingVenue rows when Hotelbeds credentials are absent,
+    which keeps the complete mobile interaction testable offline/local.
+    """
+    try:
+        latitude = float(request.GET.get("latitude"))
+        longitude = float(request.GET.get("longitude"))
+    except (TypeError, ValueError):
+        return JsonResponse({"error": "latitude and longitude are required"}, status=400)
+
+    try:
+        hotels = nearby_hotels(
+            latitude=latitude,
+            longitude=longitude,
+            radius_km=float(request.GET.get("radius", 15)),
+            check_in=request.GET.get("checkIn"),
+            check_out=request.GET.get("checkOut"),
+            adults=int(request.GET.get("adults", 2)),
+        )
+        return JsonResponse(hotels, safe=False)
+    except requests.RequestException as exc:
+        return JsonResponse({"error": f"Hotelbeds request failed: {exc}"}, status=502)
+
+
+def hotelbeds_detail(request, hotel_code):
+    try:
+        hotel = hotel_detail(
+            code=hotel_code,
+            check_in=request.GET.get("checkIn"),
+            check_out=request.GET.get("checkOut"),
+            adults=int(request.GET.get("adults", 2)),
+        )
+        return JsonResponse(hotel)
+    except LookupError as exc:
+        return JsonResponse({"error": str(exc)}, status=404)
+    except requests.RequestException as exc:
+        return JsonResponse({"error": f"Hotelbeds request failed: {exc}"}, status=502)
+
+
 # return all the venues in the ParticipatingVenue table as JSON
 def roadtrips(request):
     roadtrips = RoadTrip.objects.all()
@@ -488,28 +530,52 @@ class MarkBookingConfirmedView(APIView):
 
         return Response({"ok": True}, status=200)
 
-class RoutePolylineView(APIView): # API used for rendering the polyline.
-    authentication_classes = []  # no session auth needed for this endpoint
+class RoutePolylineView(APIView): # API used for rendering the preview polyline.
+    authentication_classes = []
     permission_classes = [AllowAny]
 
     def post(self, request):
-        origin = request.data['origin']
-        destination = request.data['destination']
+        origin = request.data.get('origin')
+        destination = request.data.get('destination')
+        intermediates = request.data.get('intermediates', [])
 
-        response = requests.post(
-            'https://routes.googleapis.com/directions/v2:computeRoutes',
+        if not origin or not destination:
+            return JsonResponse({'error': 'origin and destination are required'}, status=400)
+
+        payload = {
+            'origin': {'location': {'latLng': origin}},
+            'destination': {'location': {'latLng': destination}},
+            'travelMode': 'DRIVE',
+        }
+
+        if intermediates:
+            payload['intermediates'] = [
+                {'location': {'latLng': point}} for point in intermediates
+            ]
+
+        try:
+            response = requests.post(
+                'https://routes.googleapis.com/directions/v2:computeRoutes',
                 headers={
                     'Content-Type': 'application/json',
                     'X-Goog-Api-Key': settings.GOOGLE_ROUTES_API_KEY,
                     'X-Goog-FieldMask': 'routes.polyline.encodedPolyline',
                 },
-                json={
-                    'origin': {'location': {'latLng': origin}},
-                    'destination': {'location': {'latLng': destination}},
-                    'travelMode': 'DRIVE',
-                },
+                json=payload,
+                timeout=20,
             )
-        print('Google response:', response.status_code, response.text)
+        except requests.RequestException as exc:
+            return JsonResponse({'error': f'Google Routes request failed: {exc}'}, status=502)
 
+        if not response.ok:
+            return JsonResponse(
+                {'error': 'Google Routes rejected the route', 'details': response.json()},
+                status=response.status_code,
+            )
 
-        return JsonResponse(response.json())
+        body = response.json()
+        if not body.get('routes'):
+            return JsonResponse({'error': 'No drivable route returned'}, status=422)
+
+        return JsonResponse(body)
+
