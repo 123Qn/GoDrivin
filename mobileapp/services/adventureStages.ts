@@ -43,14 +43,15 @@ export type LatLng = { latitude: number; longitude: number };
 
 export async function fetchRoutePolyline(
   origin: LatLng,
-  destination: LatLng
+  destination: LatLng,
+  intermediates: LatLng[] = [],
 ): Promise<{ latitude: number; longitude: number }[]> {
   const response = await fetch(
     `${process.env.EXPO_PUBLIC_API_URL}/api/route-polyline/`,
     {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ origin, destination }),
+      body: JSON.stringify({ origin, destination, intermediates }),
     }
   );
 
@@ -61,7 +62,10 @@ export async function fetchRoutePolyline(
   }
 
   const data = await response.json();
-  const encoded = data.routes[0].polyline.encodedPolyline;
+  const encoded = data?.routes?.[0]?.polyline?.encodedPolyline;
+  if (!encoded) {
+    throw new Error('Google Routes returned no polyline');
+  }
 
   const decoded = polyline.decode(encoded);
   return decoded.map(([latitude, longitude]) => ({ latitude, longitude }));
