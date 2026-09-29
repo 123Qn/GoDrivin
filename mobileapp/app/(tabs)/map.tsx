@@ -96,7 +96,11 @@ export default function Map() {
           {
             latitude: end.latitude,
             longitude: end.longitude,
-          }
+          },
+          routePoints.slice(1, -1).map((point) => ({
+            latitude: point.latitude,
+            longitude: point.longitude,
+          })),
         );
 
         console.log(
