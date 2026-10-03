@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Alert, ScrollView, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { Stack, router, useLocalSearchParams } from 'expo-router';
-
+import { useAuth } from '../context/AuthContext';
 export default function HotelBookingPlaceholder() {
   const { hotelName, checkIn, checkOut, price, currency } = useLocalSearchParams<{
     hotelCode: string;
@@ -13,9 +13,12 @@ export default function HotelBookingPlaceholder() {
     currency?: string;
   }>();
 
-  const [firstName, setFirstName] = useState('');
-  const [lastName, setLastName] = useState('');
-  const [email, setEmail] = useState('');
+  const { userInfo } = useAuth();
+  const nameParts = userInfo?.name?.trim().split(/\s+/) ?? [];
+  
+  const [firstName, setFirstName] = useState(nameParts[0] ?? '');
+  const [lastName, setLastName] = useState(nameParts.slice(1).join(' '));
+  const [email, setEmail] = useState(userInfo?.email ?? '');
   const [phone, setPhone] = useState('');
 
   function submitPlaceholder() {
