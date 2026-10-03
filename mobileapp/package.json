@@ -21,6 +21,7 @@
     "@react-navigation/bottom-tabs": "^7.4.0",
     "@react-navigation/elements": "^2.6.3",
     "@react-navigation/native": "^7.1.8",
+    "@stripe/cli": "^1.51.1",
     "babel-preset-expo": "~57.0.0",
     "expo": "^57.0.23",
     "expo-auth-session": "~57.0.12",
