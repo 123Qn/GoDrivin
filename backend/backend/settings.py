@@ -190,3 +190,13 @@ SOCIALACCOUNT_PROVIDERS = {
 #--------------------------------------------------------------------------------
 #Pop-up Cross-Origin
 SECURE_CROSS_ORIGIN_OPENER_POLICY = "same-origin-allow-popups"
+
+
+# Email (Gmail SMTP for testing; switch to Amazon SES in production)
+EMAIL_BACKEND = "django.core.mail.backends.smtp.EmailBackend"
+EMAIL_HOST = "smtp.gmail.com"
+EMAIL_PORT = 587
+EMAIL_USE_TLS = True
+EMAIL_HOST_USER = os.environ.get("EMAIL_HOST_USER")
+EMAIL_HOST_PASSWORD = os.environ.get("EMAIL_HOST_PASSWORD")
+DEFAULT_FROM_EMAIL = f"Go Drivin <{EMAIL_HOST_USER}>"
