@@ -146,7 +146,8 @@ For now it only collects:
 - email
 - phone
 
-The button validates the basic required fields and displays a placeholder message. It intentionally **does not call the Hotelbeds Booking API yet**.
+The button validates the basic required fields and displays a placeholder message. 
+then parse all detail to stripe page 
 
 Keeping the `rateKey` in this hand-off is important, because the later real booking implementation should use the rate returned by Hotelbeds availability and, where required, CheckRate/Recheck before booking.
 

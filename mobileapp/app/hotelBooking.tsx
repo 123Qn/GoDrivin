@@ -17,13 +17,12 @@ export default function HotelBookingPlaceholder() {
 
   const { userInfo } = useAuth();
   const nameParts = userInfo?.name?.trim().split(/\s+/) ?? [];
-
   const [firstName, setFirstName] = useState(nameParts[0] ?? '');
   const [lastName, setLastName] = useState(nameParts.slice(1).join(' '));
   const [email, setEmail] = useState(userInfo?.email ?? '');
   const [phone, setPhone] = useState('');
 
-    function submitPlaceholder() {
+  function submitPlaceholder() {
     if (!firstName.trim() || !lastName.trim() || !email.trim()) {
       Alert.alert('Missing details', 'Enter first name, last name and email.');
       return;

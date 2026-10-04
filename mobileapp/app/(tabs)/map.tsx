@@ -36,7 +36,7 @@ export default function Map() {
   const [mapViewController, setMapViewController] =
     useState<MapViewController | null>(null);
 
-  const [mapReady, setMapReady] = useState(false);  
+  const [mapReady, setMapReady] = useState(false);
 
   // Parse the points param into a real coordinate array
   const incomingPoints: IncomingPoint[] = useMemo(() => {
