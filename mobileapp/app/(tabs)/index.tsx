@@ -14,10 +14,6 @@ export default function HomeScreen() {
     router.navigate('/(tabs)/adventure');
   };
 
-  const handleStripeButton = () => {
-    router.navigate('../stripeTest');
-  };
-
   if (!fontsLoaded) {
     return (
       <View className="flex-1 justify-center items-center">
@@ -59,16 +55,6 @@ export default function HomeScreen() {
         <Text className="font-gothic text-lg">
           This is the MAIN content of the Home Screen
         </Text>
-
-
-        <TouchableOpacity
-          className="self-center self-start bg-[#FFBD00] py-3 px-6 rounded-[20px]"
-          onPress={handleStripeButton}
-        >
-          <Text className="font-gothic-bold text-[#12365D] text-[13px] tracking-[0.5px]">
-            Stripe Test Payment
-          </Text>
-        </TouchableOpacity>  
 
       </View>
 

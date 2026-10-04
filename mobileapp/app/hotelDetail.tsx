@@ -115,6 +115,9 @@ export default function HotelDetailScreen() {
 
           <View style={{ marginTop: 18, backgroundColor: '#fff7d6', borderRadius: 12, padding: 14 }}>
             <Text style={{ fontSize: 18, fontWeight: '800', color: '#0B2E5C' }}>{priceText}</Text>
+            {!!hotel.roomName && (
+              <Text style={{ color: '#0B2E5C', fontWeight: '700', marginTop: 6 }}>{hotel.roomName}</Text>
+            )}
             {hotel.checkIn && hotel.checkOut ? (
               <Text style={{ color: '#475569', marginTop: 4 }}>
                 {hotel.checkIn} → {hotel.checkOut} · 2 adults
@@ -123,7 +126,6 @@ export default function HotelDetailScreen() {
               <Text style={{ color: '#475569', marginTop: 4 }}>Demo availability</Text>
             )}
           </View>
-
           {!!hotel.description && (
             <Text style={{ color: '#475569', lineHeight: 22, marginTop: 20 }}>{hotel.description}</Text>
           )}
@@ -140,6 +142,8 @@ export default function HotelDetailScreen() {
                   checkOut: hotel.checkOut ?? '',
                   price: hotel.price == null ? '' : String(hotel.price),
                   currency: hotel.currency ?? '',
+                  roomName: hotel.roomName ?? '',
+                  address: hotel.address ?? '',
                 },
               })
             }

@@ -9,6 +9,7 @@ export type HotelMapItem = {
   price: number | null;
   currency: string | null;
   rateKey: string | null;
+  roomName: string | null;
   rateType: string | null;
   checkIn: string | null;
   checkOut: string | null;

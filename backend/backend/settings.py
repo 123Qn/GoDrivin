@@ -173,9 +173,11 @@ CORS_ALLOW_ALL_ORIGINS = True
 # Google Cloud Platform: https://console.cloud.google.com/welcome?project=godriving-booking-app&supportedpurview=project
 # Facebook Cloud Platform: N/A 
 ACCOUNT_UNIQUE_EMAIL = True
-ACCOUNT_EMAIL_VERIFICATION = 'none'
+ACCOUNT_EMAIL_VERIFICATION = 'mandatory'
 ACCOUNT_LOGIN_METHODS = {'email', 'username'}
-ACCOUNT_SIGNUP_FIELDS = ['email', 'username*', 'password1*', 'password2*']
+ACCOUNT_SIGNUP_FIELDS = ['email*', 'username*', 'password1*', 'password2*']
+
+#------ Need to move to .env file for security reasons. ------
 SOCIALACCOUNT_PROVIDERS = {
     'google': {
         'APP': {
@@ -185,5 +187,6 @@ SOCIALACCOUNT_PROVIDERS = {
         },
     },
 }
+#--------------------------------------------------------------------------------
 #Pop-up Cross-Origin
-SECURE_CROSS_ORIGIN_OPENER_POLICY = None
+SECURE_CROSS_ORIGIN_OPENER_POLICY = "same-origin-allow-popups"

@@ -48,8 +48,8 @@ def _default_dates() -> tuple[str, str]:
     return check_in.isoformat(), check_out.isoformat()
 
 
-def _lowest_rate(hotel: dict[str, Any]) -> tuple[float | None, str | None, str | None]:
-    best: tuple[float, str | None, str | None] | None = None
+def _lowest_rate(hotel: dict[str, Any]) -> tuple[float | None, str | None, str | None, str | None]:
+    best: tuple[float, str | None, str | None, str | None] | None = None
     for room in hotel.get("rooms", []) or []:
         for rate in room.get("rates", []) or []:
             raw = rate.get("sellingRate") or rate.get("net")
@@ -57,16 +57,15 @@ def _lowest_rate(hotel: dict[str, Any]) -> tuple[float | None, str | None, str |
                 price = float(raw)
             except (TypeError, ValueError):
                 continue
-            candidate = (price, rate.get("rateKey"), rate.get("rateType"))
+            candidate = (price, rate.get("rateKey"), rate.get("rateType"), room.get("name"))
             if best is None or candidate[0] < best[0]:
                 best = candidate
-    return best if best is not None else (None, None, None)
-
+    return best if best is not None else (None, None, None, None)
 
 def _normalise_hotel(
     hotel: dict[str, Any], check_in: str, check_out: str, currency: str | None = None
 ) -> dict[str, Any]:
-    price, rate_key, rate_type = _lowest_rate(hotel)
+    price, rate_key, rate_type,room_name = _lowest_rate(hotel)
     return {
         "code": str(hotel.get("code", "")),
         "name": hotel.get("name") or "Hotel",
@@ -77,6 +76,7 @@ def _normalise_hotel(
         "currency": hotel.get("currency") or currency,
         "rateKey": rate_key,
         "rateType": rate_type,
+        "roomName": room_name,
         "checkIn": check_in,
         "checkOut": check_out,
         "source": "hotelbeds",
@@ -164,7 +164,7 @@ def hotel_detail(
     if not hotels:
         raise LookupError("Hotel is not available for the selected dates")
     available = hotels[0]
-    price, rate_key, rate_type = _lowest_rate(available)
+    price, rate_key, rate_type, room_name = _lowest_rate(available)
 
     # Content API is acceptable for this proof-of-concept detail screen. For a
     # production integration, Hotelbeds recommends periodically syncing/caching
@@ -229,6 +229,7 @@ def hotel_detail(
         "currency": available.get("currency") or availability_block.get("currency"),
         "rateKey": rate_key,
         "rateType": rate_type,
+        "roomName": room_name,
         "checkIn": check_in,
         "checkOut": check_out,
         "source": "hotelbeds",
@@ -247,6 +248,7 @@ def _local_hotels() -> list[dict[str, Any]]:
             "currency": "AUD",
             "rateKey": None,
             "rateType": "DEMO",
+            "roomName": "Standard room",
             "checkIn": None,
             "checkOut": None,
             "source": "local",
@@ -275,6 +277,7 @@ def _local_hotel_detail(code: str) -> dict[str, Any]:
         "currency": "AUD",
         "rateKey": None,
         "rateType": "DEMO",
+        "roomName": "Standard room",
         "checkIn": None,
         "checkOut": None,
         "source": "local",

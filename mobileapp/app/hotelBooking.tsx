@@ -3,37 +3,62 @@ import { Alert, ScrollView, Text, TextInput, TouchableOpacity, View } from 'reac
 import { Stack, router, useLocalSearchParams } from 'expo-router';
 import { useAuth } from '../context/AuthContext';
 export default function HotelBookingPlaceholder() {
-  const { hotelName, checkIn, checkOut, price, currency } = useLocalSearchParams<{
+  const { hotelCode, hotelName, checkIn, checkOut, price, currency, roomName, address } = useLocalSearchParams<{
     hotelCode: string;
     hotelName: string;
     rateKey?: string;
     checkIn?: string;
     checkOut?: string;
     price?: string;
+    roomName?: string;
     currency?: string;
+    address?: string;
   }>();
 
   const { userInfo } = useAuth();
   const nameParts = userInfo?.name?.trim().split(/\s+/) ?? [];
-  
+
   const [firstName, setFirstName] = useState(nameParts[0] ?? '');
   const [lastName, setLastName] = useState(nameParts.slice(1).join(' '));
   const [email, setEmail] = useState(userInfo?.email ?? '');
   const [phone, setPhone] = useState('');
 
-  function submitPlaceholder() {
+    function submitPlaceholder() {
     if (!firstName.trim() || !lastName.trim() || !email.trim()) {
       Alert.alert('Missing details', 'Enter first name, last name and email.');
       return;
     }
 
-    Alert.alert(
-      'Booking step placeholder',
-      'Guest details are captured. The real Hotelbeds CheckRates / Booking call can be connected in the next iteration.',
-      [{ text: 'OK' }],
-    );
-  }
+    if (phone.trim() && !isValidPhone(phone)) {
+      Alert.alert('Invalid phone', 'Enter a valid phone number, e.g. +61 412 345 678.');
+      return;
+    }
 
+    router.push({
+      pathname: '/stripeTest',
+      params: {
+        hotelCode: hotelCode ?? '',
+        hotelName: hotelName ?? '',
+        checkIn: checkIn ?? '',
+        checkOut: checkOut ?? '',
+        price: price ?? '',
+        address: address ?? '',
+        roomName: roomName ?? '',
+        currency: currency ?? 'AUD',
+        firstName: firstName.trim(),
+        lastName: lastName.trim(),
+        email: email.trim(),
+        phone: phone.replace(/[\s-]/g, ''), // gửi dạng gọn: +61412345678
+      },
+    });
+  }
+  function sanitizePhone(value: string) {
+    return value.replace(/[^\d+\s-]/g, '').replace(/(?!^)\+/g, '');
+  }
+  function isValidPhone(value: string) {
+    const digits = value.replace(/[\s-]/g, '');
+    return /^\+?\d{8,15}$/.test(digits);
+  }
   return (
     <ScrollView style={{ flex: 1, backgroundColor: '#fff' }} contentContainerStyle={{ padding: 20, paddingBottom: 40 }}>
       <Stack.Screen
@@ -65,7 +90,14 @@ export default function HotelBookingPlaceholder() {
       <TextInput value={email} onChangeText={setEmail} keyboardType="email-address" autoCapitalize="none" style={inputStyle} />
 
       <Text style={labelStyle}>Phone</Text>
-      <TextInput value={phone} onChangeText={setPhone} keyboardType="phone-pad" style={inputStyle} />
+      <TextInput
+        value={phone}
+        onChangeText={(text) => setPhone(sanitizePhone(text))}
+        keyboardType="phone-pad"
+        maxLength={20}
+        placeholder="+61 412 345 678"
+        style={inputStyle}
+      />
 
       <TouchableOpacity
         onPress={submitPlaceholder}

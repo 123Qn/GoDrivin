@@ -29,8 +29,13 @@ export default function LoginScreen() {
   };
 
   const returnToPreviousScreen = () => {
-    if (redirect) {
-      router.replace(redirect);
+    const isSafeRedirect =
+      typeof redirect === 'string' && redirect.startsWith('/') && !redirect.startsWith('//');
+
+    console.log('[login] redirect =', redirect, '| safe =', isSafeRedirect);
+
+    if (isSafeRedirect) {
+      router.replace(redirect as any);
     } else if (router.canGoBack()) {
       router.back();
     } else {
