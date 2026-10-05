@@ -282,3 +282,140 @@ def _local_hotel_detail(code: str) -> dict[str, Any]:
         "checkOut": None,
         "source": "local",
     }
+
+
+# #############################################################################
+from datetime import datetime  # noqa: E402  (import used by the code below)
+from zoneinfo import ZoneInfo  # noqa: E402
+
+# -----------------------------------------------------------------------------
+# TEST MODE flag (set in .env, restart Django after changing it)
+#   HOTELBEDS_TEST_MODE=1 -> search TEST_DAYS_AHEAD days ahead (the Hotelbeds
+#                            TEST environment only has Blue Mountains rooms
+#                            ~30+ days out) and always add Go Drivin partner
+#                            venues to the map so it is never empty.
+#   HOTELBEDS_TEST_MODE=0 -> real behaviour: rooms for tonight, Hotelbeds only.
+# -----------------------------------------------------------------------------
+TEST_MODE = os.getenv("HOTELBEDS_TEST_MODE") == "1"
+TEST_DAYS_AHEAD = int(os.getenv("HOTELBEDS_TEST_DAYS_AHEAD", "30"))
+
+# The app currently sends radius=15. Search at least 25 km around the map centre.
+MIN_SEARCH_RADIUS_KM = 25
+
+
+# OVERRIDES _default_dates() above.
+def _default_dates() -> tuple[str, str]:
+    days_ahead = TEST_DAYS_AHEAD if TEST_MODE else 0
+    check_in = datetime.now(ZoneInfo("Australia/Sydney")).date() + timedelta(days=days_ahead)
+    check_out = check_in + timedelta(days=1)
+    return check_in.isoformat(), check_out.isoformat()
+
+
+# OVERRIDES nearby_hotels() above.
+def nearby_hotels(
+    latitude: float,
+    longitude: float,
+    radius_km: float = MIN_SEARCH_RADIUS_KM,
+    check_in: str | None = None,
+    check_out: str | None = None,
+    adults: int = 2,
+) -> list[dict[str, Any]]:
+    if not configured():
+        return _local_hotels()
+
+    if TEST_MODE or not check_in or not check_out:
+        check_in, check_out = _default_dates()
+
+    radius_km = max(float(radius_km), MIN_SEARCH_RADIUS_KM)
+
+    payload = {
+        "stay": {"checkIn": check_in, "checkOut": check_out},
+        "occupancies": [{"rooms": 1, "adults": adults, "children": 0}],
+        "geolocation": {
+            "latitude": latitude,
+            "longitude": longitude,
+            "radius": max(1, min(radius_km, 50)),
+            "unit": "km",
+        },
+    }
+
+    response = requests.post(
+        f"{HOTELBEDS_BASE_URL}/hotel-api/1.0/hotels",
+        headers=_headers(),
+        json=payload,
+        timeout=20,
+    )
+    response.raise_for_status()
+    body = response.json()
+    hotel_block = body.get("hotels", {}) or {}
+    hotels = hotel_block.get("hotels", []) or []
+    currency = hotel_block.get("currency")
+
+    result = []
+    for hotel in hotels[:25]:
+        try:
+            result.append(_normalise_hotel(hotel, check_in, check_out, currency))
+        except (TypeError, ValueError):
+            continue
+
+    return result + _local_hotels() if TEST_MODE else result
+
+
+# -----------------------------------------------------------------------------
+# NEW: CheckRates + Booking
+# -----------------------------------------------------------------------------
+class HotelbedsError(Exception):
+    """Hotelbeds rejected a request (message comes from Hotelbeds)."""
+
+
+def _post(path: str, payload: dict, timeout: int = 60) -> dict:
+    """POST to Hotelbeds and raise HotelbedsError with Hotelbeds' own message on failure."""
+    response = requests.post(f"{HOTELBEDS_BASE_URL}{path}", headers=_headers(), json=payload, timeout=timeout)
+    try:
+        body = response.json()
+    except ValueError:
+        body = {}
+    if not response.ok:
+        raise HotelbedsError((body.get("error") or {}).get("message") or response.text[:500])
+    return body
+
+
+def check_rate(rate_key: str) -> dict[str, Any]:
+    """Confirm a rate's current price.
+
+    Returns the confirmed price and a fresh rateKey that can be booked right away.
+    """
+    body = _post("/hotel-api/1.0/checkrates", {"rooms": [{"rateKey": rate_key}]})
+    hotel = body["hotel"]
+    rate = hotel["rooms"][0]["rates"][0]
+    return {
+        "rateKey": rate["rateKey"],
+        "price": float(rate.get("sellingRate") or rate["net"]),
+        "currency": hotel.get("currency"),
+    }
+
+
+def create_booking(
+    rate_key: str, first_name: str, last_name: str, client_reference: str, adults: int = 2
+) -> dict[str, Any]:
+    """Make the real booking on Hotelbeds. Call ONLY after the payment succeeded.
+
+    Returns Hotelbeds' "booking" object, which contains "reference" (e.g. "102-1234567").
+    """
+    # One pax per adult in the room (rates are searched for 2 adults).
+    # If the pax count doesn't match the rate, Hotelbeds re-prices and rejects the booking.
+    paxes = [{"roomId": 1, "type": "AD", "name": first_name, "surname": last_name}]
+    paxes += [
+        {"roomId": 1, "type": "AD", "name": "Guest", "surname": last_name}
+        for _ in range(adults - 1)
+    ]
+
+    body = _post("/hotel-api/1.0/bookings", {
+        "holder": {"name": first_name, "surname": last_name},
+        "rooms": [{"rateKey": rate_key, "paxes": paxes}],
+        "clientReference": client_reference[:20],
+        "tolerance": 2.00,  # Hotelbeds-side safety net: reject if price moved more than 2%
+    })
+    if "booking" not in body:
+        raise HotelbedsError("Unexpected booking response")
+    return body["booking"]
