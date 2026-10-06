@@ -360,7 +360,105 @@ def nearby_hotels(
 
     return result + _local_hotels() if TEST_MODE else result
 
-
+# OVERRIDES hotel_detail() 
+MAX_HOTEL_IMAGES = 10
+HOTEL_PHOTO_BASE = "https://photos.hotelbeds.com/giata/bigger/"
+def hotel_detail(
+    code: str,
+    check_in: str | None = None,
+    check_out: str | None = None,
+    adults: int = 2,
+) -> dict[str, Any]:
+    if code.startswith("local-") or not configured():
+        detail = _local_hotel_detail(code)
+        detail["imageUrls"] = []  # local demo venues have no photos
+        return detail
+    if not check_in or not check_out:
+        check_in, check_out = _default_dates()
+    availability_response = requests.post(
+        f"{HOTELBEDS_BASE_URL}/hotel-api/1.0/hotels",
+        headers=_headers(),
+        json={
+            "stay": {"checkIn": check_in, "checkOut": check_out},
+            "occupancies": [{"rooms": 1, "adults": adults, "children": 0}],
+            "hotels": {"hotel": [int(code)]},
+        },
+        timeout=20,
+    )
+    availability_response.raise_for_status()
+    availability_body = availability_response.json()
+    availability_block = availability_body.get("hotels", {}) or {}
+    hotels = availability_block.get("hotels", []) or []
+    if not hotels:
+        raise LookupError("Hotel is not available for the selected dates")
+    available = hotels[0]
+    price, rate_key, rate_type, room_name = _lowest_rate(available)
+    content_response = requests.get(
+        f"{HOTELBEDS_BASE_URL}/hotel-content-api/1.0/hotels",
+        headers=_headers(),
+        params={
+            "fields": "all",
+            "language": "ENG",
+            "codes": code,
+            "from": 1,
+            "to": 1,
+            "useSecondaryLanguage": "false",
+        },
+        timeout=20,
+    )
+    content_response.raise_for_status()
+    content_block = content_response.json().get("hotels", []) or []
+    if isinstance(content_block, dict):
+        content_hotels = content_block.get("hotels", []) or []
+    elif isinstance(content_block, list):
+        content_hotels = content_block
+    else:
+        content_hotels = []
+    content = content_hotels[0] if content_hotels else {}
+    images = content.get("images", []) or []
+    images.sort(key=lambda image: image.get("visualOrder") or 999)
+    image_urls: list[str] = []
+    for image in images:
+        path = image.get("path")
+        if not path:
+            continue
+        url = HOTEL_PHOTO_BASE + path
+        if url not in image_urls:
+            image_urls.append(url)
+        if len(image_urls) >= MAX_HOTEL_IMAGES:
+            break
+    address = content.get("address", {})
+    if isinstance(address, dict):
+        address_text = address.get("content") or ""
+    else:
+        address_text = str(address or "")
+    description = content.get("description", {})
+    if isinstance(description, dict):
+        description_text = description.get("content") or ""
+    else:
+        description_text = str(description or "")
+    content_name = content.get("name", {})
+    if isinstance(content_name, dict):
+        content_name = content_name.get("content") or ""
+    return {
+        "code": str(available.get("code", code)),
+        "name": available.get("name") or str(content_name or "Hotel"),
+        "categoryName": available.get("categoryName") or "",
+        "latitude": float(available.get("latitude")),
+        "longitude": float(available.get("longitude")),
+        "address": address_text,
+        "description": description_text,
+        "imageUrl": image_urls[0] if image_urls else None,  # first photo (old screens)
+        "imageUrls": image_urls,                             # NEW: all photos
+        "price": price,
+        "currency": available.get("currency") or availability_block.get("currency"),
+        "rateKey": rate_key,
+        "rateType": rate_type,
+        "roomName": room_name,
+        "checkIn": check_in,
+        "checkOut": check_out,
+        "source": "hotelbeds",
+    }
 # -----------------------------------------------------------------------------
 # NEW: CheckRates + Booking
 # -----------------------------------------------------------------------------

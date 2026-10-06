@@ -20,6 +20,7 @@ export type HotelDetail = HotelMapItem & {
   address: string;
   description: string;
   imageUrl: string | null;
+  imageUrls?: string[];
 };
 
 export async function getNearbyHotels(

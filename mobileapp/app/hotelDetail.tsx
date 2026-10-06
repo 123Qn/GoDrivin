@@ -6,6 +6,7 @@ import {
   Text,
   TouchableOpacity,
   View,
+  useWindowDimensions,
 } from 'react-native';
 import { Stack, router, useLocalSearchParams } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
@@ -24,6 +25,8 @@ export default function HotelDetailScreen() {
   const [hotel, setHotel] = useState<HotelDetail | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [photoIndex, setPhotoIndex] = useState(0); // ADDED: which photo is showing
+  const { width: screenWidth } = useWindowDimensions(); // ADDED: one photo = full screen width
 
   useEffect(() => {
     let active = true;
@@ -92,22 +95,61 @@ export default function HotelDetailScreen() {
     hotel.price == null
       ? 'Price available after rate check'
       : `${hotel.currency ?? ''} $${hotel.price.toFixed(2)}`;
-
+  const photos: string[] = hotel.imageUrls?.length
+    ? hotel.imageUrls
+    : hotel.imageUrl
+      ? [hotel.imageUrl]
+      : [];
   return (
     <View style={{ flex: 1, backgroundColor: '#fff' }}>
       <Stack.Screen options={header} />
-
       <SafeAreaView style={{ flex: 1 }} edges={['bottom']}>
-
         <ScrollView>
-          {hotel.imageUrl ? (
-            <Image source={{ uri: hotel.imageUrl }} style={{ width: '100%', height: 240 }} resizeMode="cover" />
+          {/* CHANGED: swipeable photo gallery instead of one photo */}
+          {photos.length > 0 ? (
+            <View>
+              <ScrollView
+                horizontal
+                pagingEnabled
+                showsHorizontalScrollIndicator={false}
+                onMomentumScrollEnd={(e) =>
+                  setPhotoIndex(Math.round(e.nativeEvent.contentOffset.x / screenWidth))
+                }
+              >
+                {photos.map((url) => (
+                  <Image
+                    key={url}
+                    source={{ uri: url }}
+                    style={{ width: screenWidth, height: 240 }}
+                    resizeMode="cover"
+                  />
+                ))}
+              </ScrollView>
+
+              {/* Photo counter, e.g. "2 / 8" */}
+              {photos.length > 1 && (
+                <View
+                  style={{
+                    position: 'absolute',
+                    right: 12,
+                    bottom: 12,
+                    backgroundColor: 'rgba(0,0,0,0.55)',
+                    borderRadius: 12,
+                    paddingHorizontal: 10,
+                    paddingVertical: 4,
+                  }}
+                >
+                  <Text style={{ color: '#fff', fontWeight: '700', fontSize: 12 }}>
+                    {photoIndex + 1} / {photos.length}
+                  </Text>
+                </View>
+              )}
+            </View>
           ) : (
             <View style={{ height: 200, backgroundColor: '#e2e8f0', alignItems: 'center', justifyContent: 'center' }}>
               <Ionicons name="bed-outline" size={52} color="#64748b" />
             </View>
           )}
-
           <View style={{ padding: 20 }}>
             <Text style={{ fontSize: 25, fontWeight: '800', color: '#0B2E5C' }}>{hotel.name}</Text>
             {!!hotel.categoryName && (
