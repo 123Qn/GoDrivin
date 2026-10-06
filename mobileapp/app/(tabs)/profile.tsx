@@ -1,58 +1,48 @@
 import React, { useState } from 'react';
-import { View, Text, TouchableOpacity, Alert, Platform, Image } from 'react-native';
+import {
+  View,
+  Text,
+  TouchableOpacity,
+  Alert,
+  Platform,
+  Image,
+  ScrollView,
+  KeyboardAvoidingView,
+} from 'react-native';
 import { useRouter } from 'expo-router';
 import { useAuth } from '../../context/AuthContext';
 import { GoogleSignin } from '@react-native-google-signin/google-signin';
 import { AUTH_LOGOUT_URL } from '@/lib/apiconfig';
-
+import DetailCard from '@/components/DetailCard';
 export default function ProfileScreen() {
   const { logout, isGuest, userToken, userInfo } = useAuth();
   const router = useRouter();
   const [isLoggingOut, setIsLoggingOut] = useState(false);
-
-  const handleLogout = () => {
+  const handleLogout = async () => {
     setIsLoggingOut(true);
-
-    Alert.alert('Log Out', 'Are you sure you want to log out?', [
-      {
-        text: 'Cancel',
-        style: 'cancel',
-        onPress: () => setIsLoggingOut(false),
-      },
-      {
-        text: 'Log Out',
-        style: 'destructive',
-        onPress: async () => {
-          if (userToken) {
-            try {
-              await fetch(AUTH_LOGOUT_URL, {
-                method: 'POST',
-                headers: {
-                  'Content-Type': 'application/json',
-                  Authorization: `Token ${userToken}`,
-                },
-              });
-            } catch (error) {
-              console.error('Server logout error:', error);
-            }
-          }
-
-          if (Platform.OS !== 'web') {
-            try {
-              await GoogleSignin.signOut();
-            } catch (error) {
-              console.error('Google sign-out error:', error);
-            }
-          }
-
-          logout();
-          setIsLoggingOut(false);
-        },
-      },
-    ]);
+    if (userToken) {
+      try {
+        await fetch(AUTH_LOGOUT_URL, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Token ${userToken}`,
+          },
+        });
+      } catch (error) {
+        console.error('Server logout error:', error);
+      }
+    }
+    if (Platform.OS !== 'web') {
+      try {
+        await GoogleSignin.signOut();
+      } catch (error) {
+        console.error('Google sign-out error:', error);
+      }
+    }
+    logout();
+    setIsLoggingOut(false);
   };
-
-  // UI-only
   const handleDeleteAccount = () => {
     Alert.alert(
       'Delete Account',
@@ -63,100 +53,106 @@ export default function ProfileScreen() {
           text: 'Delete',
           style: 'destructive',
           onPress: () => {
-            // TODO: hook up real account deletion endpoint later
             console.log('Delete account requested (UI only, not implemented yet)');
           },
         },
       ]
     );
   };
-
   const handleGoToLogin = () => {
     router.push('/login');
   };
-
   const displayName = userInfo?.name || (isGuest ? 'Guest' : 'User');
   const displayEmail = userInfo?.email || (isGuest ? 'Browsing as guest' : '');
-
   return (
-    <View className="flex-1 px-4 pt-6">
+    <KeyboardAvoidingView
+      style={{ flex: 1 }}
+      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+    >
+      {/* ScrollView so the whole page can scroll once the details card is added */}
+      <ScrollView
+        className="flex-1"
+        contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 24, paddingBottom: 40 }}
+        keyboardShouldPersistTaps="handled"
+      >
+        {/* Profile card */}
+        <View className="bg-white rounded-2xl items-center py-6 px-4 shadow-sm">
+          {userInfo?.photo ? (
+            <Image
+              source={{ uri: userInfo.photo }}
+              className="w-20 h-20 rounded-full mb-3"
+            />
+          ) : (
+            <View className="w-20 h-20 rounded-full bg-gray-300 mb-3 items-center justify-center">
+              <Text className="font-gothic-bold text-2xl text-white">
+                {displayName.charAt(0).toUpperCase()}
+              </Text>
+            </View>
+          )}
+          <Text className="font-gothic-bold text-base text-gray-900 mb-1">
+            {displayName}
+          </Text>
+          {!!displayEmail && (
+            <Text className="font-gothic text-sm text-gray-500 mb-5">
+              {displayEmail}
+            </Text>
+          )}
+          {userToken && !isGuest && (
+            <TouchableOpacity
+              className="bg-[#F4B400] py-3 px-10 rounded-3xl w-full items-center"
+              onPress={handleLogout}
+              disabled={isLoggingOut}
+            >
+              <Text
+                className="font-gothic-bold text-gray-900 text-base"
+                style={{ lineHeight: 22 }}
+              >
+                Log Out
+              </Text>
+            </TouchableOpacity>
+          )}
+          {isGuest && (
+            <TouchableOpacity
+              className="bg-[#F4B400] py-3 px-10 rounded-3xl w-full items-center"
+              onPress={handleGoToLogin}
+            >
+              <Text
+                className="font-gothic-bold text-gray-900 text-base"
+                style={{ lineHeight: 22 }}
+              >
+                Log In
+              </Text>
+            </TouchableOpacity>
+          )}
+        </View>
+        {userToken && !isGuest && (
+          <>
+            {/* Delete account card */}
+            <View className="bg-white rounded-2xl mt-4 p-4 flex-row items-center justify-between shadow-sm">
+              <View className="flex-1 pr-3">
+                <Text className="font-gothic-bold text-sm text-gray-900 mb-1">
+                  Unconnect with GoDrivin
+                </Text>
+                <Text className="font-gothic text-xs text-gray-500" style={{ lineHeight: 16 }}>
+                  This can not be reverse this account will terminate after click button
+                </Text>
+              </View>
+              <TouchableOpacity
+                className="bg-[#F4B400] py-2.5 px-6 rounded-3xl"
+                onPress={handleDeleteAccount}
+              >
+                <Text className="font-gothic-bold text-gray-900 text-sm">Delete</Text>
+              </TouchableOpacity>
+            </View>
+            {/* First name / Last name / Email / Phone / Address + Save */}
+            <DetailCard />
+          </>
+        )}
+      </ScrollView>
+      {/* Logging-out overlay: outside the ScrollView so it covers the whole screen */}
       {isLoggingOut && (
         <View className="absolute inset-0 bg-white/90 z-10" pointerEvents="none" />
       )}
-
-      {/* Profile card */}
-      <View className="bg-white rounded-2xl items-center py-6 px-4 shadow-sm">
-        {userInfo?.photo ? (
-          <Image
-            source={{ uri: userInfo.photo }}
-            className="w-20 h-20 rounded-full mb-3"
-          />
-        ) : (
-          <View className="w-20 h-20 rounded-full bg-gray-300 mb-3 items-center justify-center">
-            <Text className="font-gothic-bold text-2xl text-white">
-              {displayName.charAt(0).toUpperCase()}
-            </Text>
-          </View>
-        )}
-
-        <Text className="font-gothic-bold text-base text-gray-900 mb-1">
-          {displayName}
-        </Text>
-        {!!displayEmail && (
-          <Text className="font-gothic text-sm text-gray-500 mb-5">
-            {displayEmail}
-          </Text>
-        )}
-
-        {userToken && !isGuest && (
-          <TouchableOpacity
-            className="bg-[#F4B400] py-3 px-10 rounded-3xl w-full items-center"
-            onPress={handleLogout}
-          >
-            <Text
-              className="font-gothic-bold text-gray-900 text-base"
-              style={{ lineHeight: 22 }}
-            >
-              Log Out
-            </Text>
-          </TouchableOpacity>
-        )}
-
-        {isGuest && (
-          <TouchableOpacity
-            className="bg-[#F4B400] py-3 px-10 rounded-3xl w-full items-center"
-            onPress={handleGoToLogin}
-          >
-            <Text
-              className="font-gothic-bold text-gray-900 text-base"
-              style={{ lineHeight: 22 }}
-            >
-              Log In
-            </Text>
-          </TouchableOpacity>
-        )}
-      </View>
-
-      {/* Delete account card */}
-      {userToken && !isGuest && (
-        <View className="bg-white rounded-2xl mt-4 p-4 flex-row items-center justify-between shadow-sm">
-          <View className="flex-1 pr-3">
-            <Text className="font-gothic-bold text-sm text-gray-900 mb-1">
-              Unconnect with GoDrivin
-            </Text>
-            <Text className="font-gothic text-xs text-gray-500" style={{ lineHeight: 16 }}>
-              This can not be reverse this account will terminate after click button
-            </Text>
-          </View>
-
-          <TouchableOpacity
-            className="bg-[#F4B400] py-2.5 px-6 rounded-3xl"
-            onPress={handleDeleteAccount}
-          >
-            <Text className="font-gothic-bold text-gray-900 text-sm">Delete</Text>
-          </TouchableOpacity>
-        </View>
-      )}
-    </View>
+    </KeyboardAvoidingView>
   );
 }

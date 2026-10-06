@@ -97,8 +97,6 @@ export default function TabLayout() {
         }}
       />
 
-      <Tabs.Screen name="booking" options={{ href: null }} />
-
       <Tabs.Screen
         name="profile"
         options={{
@@ -108,8 +106,6 @@ export default function TabLayout() {
           ),
         }}
       />
-
-      <Tabs.Screen name="engine" options={{ href: null }} />
     </Tabs>
   );
 }
