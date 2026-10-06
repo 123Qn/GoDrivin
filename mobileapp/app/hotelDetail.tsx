@@ -9,6 +9,7 @@ import {
 } from 'react-native';
 import { Stack, router, useLocalSearchParams } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
+import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { getHotelDetail, type HotelDetail } from '@/services/hotelApi';
 
@@ -95,64 +96,69 @@ export default function HotelDetailScreen() {
   return (
     <View style={{ flex: 1, backgroundColor: '#fff' }}>
       <Stack.Screen options={header} />
-      <ScrollView>
-        {hotel.imageUrl ? (
-          <Image source={{ uri: hotel.imageUrl }} style={{ width: '100%', height: 240 }} resizeMode="cover" />
-        ) : (
-          <View style={{ height: 200, backgroundColor: '#e2e8f0', alignItems: 'center', justifyContent: 'center' }}>
-            <Ionicons name="bed-outline" size={52} color="#64748b" />
-          </View>
-        )}
 
-        <View style={{ padding: 20 }}>
-          <Text style={{ fontSize: 25, fontWeight: '800', color: '#0B2E5C' }}>{hotel.name}</Text>
-          {!!hotel.categoryName && (
-            <Text style={{ color: '#64748b', marginTop: 4 }}>{hotel.categoryName}</Text>
-          )}
-          {!!hotel.address && (
-            <Text style={{ color: '#475569', marginTop: 10 }}>{hotel.address}</Text>
+      <SafeAreaView style={{ flex: 1 }} edges={['bottom']}>
+
+        <ScrollView>
+          {hotel.imageUrl ? (
+            <Image source={{ uri: hotel.imageUrl }} style={{ width: '100%', height: 240 }} resizeMode="cover" />
+          ) : (
+            <View style={{ height: 200, backgroundColor: '#e2e8f0', alignItems: 'center', justifyContent: 'center' }}>
+              <Ionicons name="bed-outline" size={52} color="#64748b" />
+            </View>
           )}
 
-          <View style={{ marginTop: 18, backgroundColor: '#fff7d6', borderRadius: 12, padding: 14 }}>
-            <Text style={{ fontSize: 18, fontWeight: '800', color: '#0B2E5C' }}>{priceText}</Text>
-            {!!hotel.roomName && (
-              <Text style={{ color: '#0B2E5C', fontWeight: '700', marginTop: 6 }}>{hotel.roomName}</Text>
+          <View style={{ padding: 20 }}>
+            <Text style={{ fontSize: 25, fontWeight: '800', color: '#0B2E5C' }}>{hotel.name}</Text>
+            {!!hotel.categoryName && (
+              <Text style={{ color: '#64748b', marginTop: 4 }}>{hotel.categoryName}</Text>
             )}
-            {hotel.checkIn && hotel.checkOut ? (
-              <Text style={{ color: '#475569', marginTop: 4 }}>
-                {hotel.checkIn} → {hotel.checkOut} · 2 adults
-              </Text>
-            ) : (
-              <Text style={{ color: '#475569', marginTop: 4 }}>Demo availability</Text>
+            {!!hotel.address && (
+              <Text style={{ color: '#475569', marginTop: 10 }}>{hotel.address}</Text>
             )}
-          </View>
-          {!!hotel.description && (
-            <Text style={{ color: '#475569', lineHeight: 22, marginTop: 20 }}>{hotel.description}</Text>
-          )}
 
-          <TouchableOpacity
-            onPress={() =>
-              router.push({
-                pathname: '/hotelBooking',
-                params: {
-                  hotelCode: hotel.code,
-                  hotelName: hotel.name,
-                  rateKey: hotel.rateKey ?? '',
-                  checkIn: hotel.checkIn ?? '',
-                  checkOut: hotel.checkOut ?? '',
-                  price: hotel.price == null ? '' : String(hotel.price),
-                  currency: hotel.currency ?? '',
-                  roomName: hotel.roomName ?? '',
-                  address: hotel.address ?? '',
-                },
-              })
-            }
-            style={{ marginTop: 26, backgroundColor: '#0B2E5C', borderRadius: 12, paddingVertical: 16, alignItems: 'center' }}
-          >
-            <Text style={{ color: '#fff', fontWeight: '800', fontSize: 16 }}>Continue to booking</Text>
-          </TouchableOpacity>
-        </View>
-      </ScrollView>
+            <View style={{ marginTop: 18, backgroundColor: '#fff7d6', borderRadius: 12, padding: 14 }}>
+              <Text style={{ fontSize: 18, fontWeight: '800', color: '#0B2E5C' }}>{priceText}</Text>
+              {!!hotel.roomName && (
+                <Text style={{ color: '#0B2E5C', fontWeight: '700', marginTop: 6 }}>{hotel.roomName}</Text>
+              )}
+              {hotel.checkIn && hotel.checkOut ? (
+                <Text style={{ color: '#475569', marginTop: 4 }}>
+                  {hotel.checkIn} → {hotel.checkOut} · 2 adults
+                </Text>
+              ) : (
+                <Text style={{ color: '#475569', marginTop: 4 }}>Demo availability</Text>
+              )}
+            </View>
+            {!!hotel.description && (
+              <Text style={{ color: '#475569', lineHeight: 22, marginTop: 20 }}>{hotel.description}</Text>
+            )}
+
+            <TouchableOpacity
+              onPress={() =>
+                router.push({
+                  pathname: '/hotelBooking',
+                  params: {
+                    hotelCode: hotel.code,
+                    hotelName: hotel.name,
+                    rateKey: hotel.rateKey ?? '',
+                    checkIn: hotel.checkIn ?? '',
+                    checkOut: hotel.checkOut ?? '',
+                    price: hotel.price == null ? '' : String(hotel.price),
+                    currency: hotel.currency ?? '',
+                    roomName: hotel.roomName ?? '',
+                    address: hotel.address ?? '',
+                  },
+                })
+              }
+              style={{ marginTop: 26, backgroundColor: '#0B2E5C', borderRadius: 12, paddingVertical: 16, alignItems: 'center' }}
+            >
+              <Text style={{ color: '#fff', fontWeight: '800', fontSize: 16 }}>Continue to booking</Text>
+            </TouchableOpacity>
+          </View>
+        </ScrollView>
+      </SafeAreaView>
+
     </View>
   );
 }
