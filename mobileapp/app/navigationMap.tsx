@@ -32,6 +32,16 @@ function markerId(code: string) {
   return `hotel-${code}`;
 }
 
+type NavigationMarkerType = 'hotel' | 'activity' | 'event';
+
+function markerImagePath(type: NavigationMarkerType): string | undefined {
+  // Custom marker images are packaged into Android native assets by
+  // plugins/withNavigationMarkerAssets.js. iOS safely falls back to the
+  // standard marker until matching iOS asset-copy support is added.
+  if (Platform.OS !== 'android') return undefined;
+  return `navigation-markers/${type}-marker.png`;
+}
+
 export default function NavigationMap() {
   const router = useRouter();
   const { points, tripName } = useLocalSearchParams<{
@@ -303,14 +313,20 @@ export default function NavigationMap() {
     async function drawHotels() {
       for (const hotel of hotels) {
         if (cancelled) return;
+        const customImage = markerImagePath('hotel');
+        const priceText =
+          hotel.price == null
+            ? 'Price unavailable'
+            : `${hotel.currency ?? 'AUD'} $${hotel.price.toFixed(0)}`;
+
         await mapViewController.addMarker({
           id: markerId(hotel.code),
           position: { lat: hotel.latitude, lng: hotel.longitude },
+          ...(customImage ? { imgPath: customImage } : {}),
+          // Bottom-centre keeps the point of the label attached to the hotel coordinate.
+          anchor: { u: 0.5, v: 1.0 },
           title: hotel.name,
-          snippet:
-            hotel.price == null
-              ? 'Tap to view hotel'
-              : `${hotel.currency ?? ''} $${hotel.price.toFixed(0)} · tap to view`,
+          snippet: `HOTEL · ${priceText} · tap to view`,
         });
       }
     }
