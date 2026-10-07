@@ -32,14 +32,41 @@ function markerId(code: string) {
   return `hotel-${code}`;
 }
 
-type NavigationMarkerType = 'hotel' | 'activity' | 'event';
+const HOTEL_PRICE_MARKER_DIR = 'hotel-price-marker';
+const MAX_MARKER_PRICE = 99999;
 
-function markerImagePath(type: NavigationMarkerType): string | undefined {
-  // Custom marker images are packaged into Android native assets by
-  // plugins/withNavigationMarkerAssets.js. iOS safely falls back to the
-  // standard marker until matching iOS asset-copy support is added.
-  if (Platform.OS !== 'android') return undefined;
-  return `navigation-markers/${type}-marker.png`;
+/**
+ * The Navigation SDK accepts local image assets but not arbitrary React views.
+ * To keep the visible pin fully dynamic without modifying the native SDK, a price
+ * pin is assembled from several transparent marker layers at the same coordinate:
+ * one coloured base + a dollar-sign layer + one layer per digit.
+ *
+ * Example for $206:
+ *   base.png + dollar-3.png + digit-3-0-2.png + digit-3-1-0.png + digit-3-2-6.png
+ */
+function priceMarkerLayerPaths(price: number | null): string[] {
+  if (Platform.OS !== 'android') return [];
+
+  const base = `${HOTEL_PRICE_MARKER_DIR}/base.png`;
+  if (price == null || !Number.isFinite(price)) {
+    return [base, `${HOTEL_PRICE_MARKER_DIR}/na.png`];
+  }
+
+  const roundedPrice = Math.max(0, Math.min(MAX_MARKER_PRICE, Math.round(price)));
+  const digits = String(roundedPrice);
+  const length = digits.length;
+
+  return [
+    base,
+    `${HOTEL_PRICE_MARKER_DIR}/dollar-${length}.png`,
+    ...digits.split('').map(
+      (digit, index) => `${HOTEL_PRICE_MARKER_DIR}/digit-${length}-${index}-${digit}.png`,
+    ),
+  ];
+}
+
+function priceMarkerLayerId(code: string, index: number) {
+  return `${markerId(code)}::price-layer-${index}`;
 }
 
 export default function NavigationMap() {
@@ -102,7 +129,18 @@ export default function NavigationMap() {
   }, [points]);
 
   const hotelByMarkerId = useMemo(() => {
-    return new Map(hotels.map((hotel) => [markerId(hotel.code), hotel]));
+    const byMarker = new Map<string, HotelMapItem>();
+
+    hotels.forEach((hotel) => {
+      // Fallback/default marker id (used on iOS or if custom layers are unavailable).
+      byMarker.set(markerId(hotel.code), hotel);
+
+      priceMarkerLayerPaths(hotel.price).forEach((_, index) => {
+        byMarker.set(priceMarkerLayerId(hotel.code, index), hotel);
+      });
+    });
+
+    return byMarker;
   }, [hotels]);
 
   useEffect(() => {
@@ -280,7 +318,7 @@ export default function NavigationMap() {
     }
   }, [hasLocation, isNavigationInitialized, startNavigation]);
 
-  // Load Hotelbeds availability around the middle of the selected road trip.
+  // Load nearby hotel rows and their current stored prices from the database.
   useEffect(() => {
     if (!selectedPoints.length) return;
     let active = true;
@@ -297,7 +335,7 @@ export default function NavigationMap() {
       .then((items) => {
         if (active && mounted.current) setHotels(items);
       })
-      .catch((error) => console.error('Failed to load Hotelbeds hotels:', error));
+      .catch((error) => console.error('Failed to load database hotels:', error));
 
     return () => {
       active = false;
@@ -305,7 +343,7 @@ export default function NavigationMap() {
   }, [selectedPoints]);
 
   // Hotels are part of the navigation experience, so draw them automatically once
-  // both the native map and Hotelbeds result are ready.
+  // both the native map and database result are ready.
   useEffect(() => {
     if (!mapReady || !mapViewController || !hotels.length) return;
     let cancelled = false;
@@ -313,28 +351,53 @@ export default function NavigationMap() {
     async function drawHotels() {
       for (const hotel of hotels) {
         if (cancelled) return;
-        const customImage = markerImagePath('hotel');
+
         const priceText =
           hotel.price == null
             ? 'Price unavailable'
             : `${hotel.currency ?? 'AUD'} $${hotel.price.toFixed(0)}`;
+        const layerPaths = priceMarkerLayerPaths(hotel.price);
 
-        await mapViewController.addMarker({
-          id: markerId(hotel.code),
-          position: { lat: hotel.latitude, lng: hotel.longitude },
-          ...(customImage ? { imgPath: customImage } : {}),
-          // Bottom-centre keeps the point of the label attached to the hotel coordinate.
-          anchor: { u: 0.5, v: 1.0 },
-          title: hotel.name,
-          snippet: `HOTEL · ${priceText} · tap to view`,
-        });
+        // iOS fallback: keep a normal Google marker until the equivalent iOS
+        // layered assets are added. Android is the current capstone target.
+        if (!layerPaths.length) {
+          await mapViewController.addMarker({
+            id: markerId(hotel.code),
+            position: { lat: hotel.latitude, lng: hotel.longitude },
+            title: hotel.name,
+            snippet: `${priceText} · tap to view`,
+          });
+          continue;
+        }
+
+        // Each transparent image has the same dimensions/anchor. Stacking them at
+        // the same lat/lng visually creates one coloured price pin such as `$206`.
+        for (let index = 0; index < layerPaths.length; index += 1) {
+          await mapViewController.addMarker({
+            id: priceMarkerLayerId(hotel.code, index),
+            position: { lat: hotel.latitude, lng: hotel.longitude },
+            imgPath: layerPaths[index],
+            title: hotel.name,
+            snippet: `${priceText} · tap to view`,
+            zIndex: 20 + index,
+          });
+        }
       }
     }
 
-    drawHotels().catch((error) => console.error('Could not draw hotel markers:', error));
+    drawHotels().catch((error) => console.error('Could not draw hotel price markers:', error));
     return () => {
       cancelled = true;
-      hotels.forEach((hotel) => mapViewController.removeMarker(markerId(hotel.code)));
+      hotels.forEach((hotel) => {
+        const layerPaths = priceMarkerLayerPaths(hotel.price);
+        if (!layerPaths.length) {
+          mapViewController.removeMarker(markerId(hotel.code));
+          return;
+        }
+        layerPaths.forEach((_, index) =>
+          mapViewController.removeMarker(priceMarkerLayerId(hotel.code, index)),
+        );
+      });
     };
   }, [hotels, mapReady, mapViewController]);
 
