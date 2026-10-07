@@ -32,42 +32,35 @@ function markerId(code: string) {
   return `hotel-${code}`;
 }
 
-const HOTEL_PRICE_MARKER_PREFIX = 'godrivin_hotel_price';
 const MAX_MARKER_PRICE = 99999;
 
 /**
- * The Navigation SDK accepts local image assets but not arbitrary React views.
- * To keep the visible pin fully dynamic without modifying the native SDK, a price
- * pin is assembled from several transparent marker layers at the same coordinate:
- * one coloured base + a dollar-sign layer + one layer per digit.
+ * Android marker images are generated natively from this special imgPath value.
  *
- * Example for $206:
- *   base.png + dollar-3.png + digit-3-0-2.png + digit-3-1-0.png + digit-3-2-6.png
+ * The number is supplied by the Django/PostgreSQL hotel response (`hotel.price`).
+ * No Hotelbeds request is made here.
+ *
+ * Example:
+ *   hotel.price = 206
+ *   -> "godrivin-hotel-price://206"
+ *   -> native Android draws:
+ *
+ *      ┌──────────────┐
+ *      │    HOTEL     │
+ *      │     $206     │
+ *      └──────▼───────┘
  */
-function priceMarkerLayerPaths(price: number | null): string[] {
-  if (Platform.OS !== 'android') return [];
+function hotelPriceMarkerImage(price: number | null): string | undefined {
+  if (Platform.OS !== 'android') return undefined;
 
-  const base = `${HOTEL_PRICE_MARKER_PREFIX}_base.png`;
   if (price == null || !Number.isFinite(price)) {
-    return [base, `${HOTEL_PRICE_MARKER_PREFIX}_na.png`];
+    return 'godrivin-hotel-price://NA';
   }
 
   const roundedPrice = Math.max(0, Math.min(MAX_MARKER_PRICE, Math.round(price)));
-  const digits = String(roundedPrice);
-  const length = digits.length;
-
-  return [
-    base,
-    `${HOTEL_PRICE_MARKER_PREFIX}_dollar_${length}.png`,
-    ...digits.split('').map(
-      (digit, index) => `${HOTEL_PRICE_MARKER_PREFIX}_digit_${length}_${index}_${digit}.png`,
-    ),
-  ];
+  return `godrivin-hotel-price://${roundedPrice}`;
 }
 
-function priceMarkerLayerId(code: string, index: number) {
-  return `${markerId(code)}::price-layer-${index}`;
-}
 
 export default function NavigationMap() {
   const router = useRouter();
@@ -130,16 +123,7 @@ export default function NavigationMap() {
 
   const hotelByMarkerId = useMemo(() => {
     const byMarker = new Map<string, HotelMapItem>();
-
-    hotels.forEach((hotel) => {
-      // Fallback/default marker id (used on iOS or if custom layers are unavailable).
-      byMarker.set(markerId(hotel.code), hotel);
-
-      priceMarkerLayerPaths(hotel.price).forEach((_, index) => {
-        byMarker.set(priceMarkerLayerId(hotel.code, index), hotel);
-      });
-    });
-
+    hotels.forEach((hotel) => byMarker.set(markerId(hotel.code), hotel));
     return byMarker;
   }, [hotels]);
 
@@ -356,48 +340,25 @@ export default function NavigationMap() {
           hotel.price == null
             ? 'Price unavailable'
             : `${hotel.currency ?? 'AUD'} $${hotel.price.toFixed(0)}`;
-        const layerPaths = priceMarkerLayerPaths(hotel.price);
 
-        // iOS fallback: keep a normal Google marker until the equivalent iOS
-        // layered assets are added. Android is the current capstone target.
-        if (!layerPaths.length) {
+        const imagePath = hotelPriceMarkerImage(hotel.price);
+
+        try {
           await mapViewController.addMarker({
             id: markerId(hotel.code),
             position: { lat: hotel.latitude, lng: hotel.longitude },
+            ...(imagePath ? { imgPath: imagePath } : {}),
+            anchor: { u: 0.5, v: 1.0 },
             title: hotel.name,
             snippet: `${priceText} · tap to view`,
           });
-          continue;
-        }
-
-        // Google Navigation SDK on Android resolves imgPath with
-        // BitmapDescriptorFactory.fromAsset(). Keep these files in the ROOT
-        // android/app/src/main/assets directory and pass only the file name.
-        //
-        // Each transparent image has the same dimensions/anchor. Stacking them at
-        // the same lat/lng visually creates one HOTEL + price marker.
-        try {
-          for (let index = 0; index < layerPaths.length; index += 1) {
-            await mapViewController.addMarker({
-              id: priceMarkerLayerId(hotel.code, index),
-              position: { lat: hotel.latitude, lng: hotel.longitude },
-              imgPath: layerPaths[index],
-              anchor: { u: 0.5, v: 1.0 },
-              title: hotel.name,
-              snippet: `${priceText} · tap to view`,
-            });
-          }
         } catch (error) {
           console.error(
-            `Custom price marker failed for ${hotel.name}; using default marker instead.`,
+            `Dynamic HOTEL price marker failed for ${hotel.name}; using default marker instead.`,
             error,
           );
 
-          // Remove any layers that were added before the decode failed.
-          layerPaths.forEach((_, index) =>
-            mapViewController.removeMarker(priceMarkerLayerId(hotel.code, index)),
-          );
-
+          // The hotel remains usable even if the custom native renderer is unavailable.
           await mapViewController.addMarker({
             id: markerId(hotel.code),
             position: { lat: hotel.latitude, lng: hotel.longitude },
@@ -409,18 +370,10 @@ export default function NavigationMap() {
     }
 
     drawHotels().catch((error) => console.error('Could not draw hotel price markers:', error));
+
     return () => {
       cancelled = true;
-      hotels.forEach((hotel) => {
-        const layerPaths = priceMarkerLayerPaths(hotel.price);
-        if (!layerPaths.length) {
-          mapViewController.removeMarker(markerId(hotel.code));
-          return;
-        }
-        layerPaths.forEach((_, index) =>
-          mapViewController.removeMarker(priceMarkerLayerId(hotel.code, index)),
-        );
-      });
+      hotels.forEach((hotel) => mapViewController.removeMarker(markerId(hotel.code)));
     };
   }, [hotels, mapReady, mapViewController]);
 
