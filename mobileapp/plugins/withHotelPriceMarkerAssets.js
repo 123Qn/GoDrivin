@@ -1,14 +1,79 @@
-const { withDangerousMod } = require('@expo/config-plugins');
+const {
+  withAppBuildGradle,
+  withDangerousMod,
+  withGradleProperties,
+} = require('@expo/config-plugins');
 const fs = require('fs');
 const path = require('path');
 
+const DESUGAR_DEPENDENCY =
+  "coreLibraryDesugaring 'com.android.tools:desugar_jdk_libs_nio:2.0.4'";
+
 /**
- * The Google Navigation RN SDK's MarkerOptions.imgPath reads Android bundled
- * assets. Keep the source marker layers in the Expo project and copy them into
- * android/app/src/main/assets on every prebuild so `prebuild --clean` is safe.
+ * GoDrivin Android native setup for the Google Navigation SDK + dynamic
+ * database-backed hotel price markers.
+ *
+ * 1. Enables core-library desugaring required by
+ *    @googlemaps/react-native-navigation-sdk 0.16.3 / Navigation SDK 7.6.1.
+ * 2. Ensures Jetifier remains enabled for AndroidX compatibility.
+ * 3. Copies hotel-price-marker layers into Android packaged assets on every
+ *    Expo prebuild so `npx expo prebuild --clean` is safe.
  */
 module.exports = function withHotelPriceMarkerAssets(config) {
-  return withDangerousMod(config, [
+  config = withAppBuildGradle(config, (modConfig) => {
+    let contents = modConfig.modResults.contents;
+
+    // Enable core library desugaring in the app module's compileOptions block.
+    if (!contents.includes('coreLibraryDesugaringEnabled true')) {
+      if (/compileOptions\s*\{/.test(contents)) {
+        contents = contents.replace(
+          /compileOptions\s*\{/,
+          (match) => `${match}\n        coreLibraryDesugaringEnabled true`,
+        );
+      } else {
+        contents = contents.replace(
+          /android\s*\{/,
+          (match) =>
+            `${match}\n    compileOptions {\n        coreLibraryDesugaringEnabled true\n        sourceCompatibility JavaVersion.VERSION_17\n        targetCompatibility JavaVersion.VERSION_17\n    }`,
+        );
+      }
+    }
+
+    // Navigation SDK 7.6.1 requires the NIO desugaring library.
+    if (!contents.includes('com.android.tools:desugar_jdk_libs_nio')) {
+      if (!/dependencies\s*\{/.test(contents)) {
+        throw new Error(
+          'Could not find dependencies block in android/app/build.gradle',
+        );
+      }
+
+      contents = contents.replace(
+        /dependencies\s*\{/,
+        (match) => `${match}\n    ${DESUGAR_DEPENDENCY}`,
+      );
+    }
+
+    modConfig.modResults.contents = contents;
+    return modConfig;
+  });
+
+  config = withGradleProperties(config, (modConfig) => {
+    const alreadySet = modConfig.modResults.some(
+      (item) => item.type === 'property' && item.key === 'android.enableJetifier',
+    );
+
+    if (!alreadySet) {
+      modConfig.modResults.push({
+        type: 'property',
+        key: 'android.enableJetifier',
+        value: 'true',
+      });
+    }
+
+    return modConfig;
+  });
+
+  config = withDangerousMod(config, [
     'android',
     async (modConfig) => {
       const projectRoot = modConfig.modRequest.projectRoot;
@@ -32,8 +97,11 @@ module.exports = function withHotelPriceMarkerAssets(config) {
       fs.mkdirSync(destination, { recursive: true });
       fs.cpSync(source, destination, { recursive: true });
 
-      console.log('Copied dynamic hotel price marker layers into Android assets.');
+      console.log('[GoDrivin] Copied database hotel price marker assets');
+      console.log('[GoDrivin] Enabled Navigation SDK core library desugaring');
       return modConfig;
     },
   ]);
+
+  return config;
 };
