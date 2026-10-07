@@ -1,0 +1,48 @@
+from django.contrib import admin
+from django.urls import path
+
+from rezdy.views import (
+    rezdy_test,
+    rezdy_Booking,
+    rezdy_createBooking,
+    venues,
+    roadtrips,
+    rezdy_product_detail,
+    rezdy_availability,
+    RequestCheckoutSessionView,
+    MarkBookingConfirmedView,
+    RoutePolylineView,
+    hotelbeds_nearby,
+    hotelbeds_detail,
+)
+from authenticator.views import (
+    GoogleLogin,
+    FacebookLogin,
+    GoogleIdTokenLoginView,
+    LogoutView,
+    VerifySessionView,
+)
+
+urlpatterns = [
+    path('admin/', admin.site.urls),
+    path("rezdy-test/", rezdy_test),
+    path("rezdy-Booking/", rezdy_Booking),
+    path("rezdy_Create/", rezdy_createBooking),
+
+    path('api/auth/google/', GoogleLogin.as_view()),
+    path('api/auth/facebook/', FacebookLogin.as_view()),
+    path("auth/google/idtoken/", GoogleIdTokenLoginView.as_view(), name="google_idtoken_login"),
+    path("auth/logout/", LogoutView.as_view(), name="logout"),
+    path("auth/verify/", VerifySessionView.as_view(), name="verify_session"),
+
+    path("api/venues/", venues),
+    path("api/hotels/nearby/", hotelbeds_nearby),
+    path("api/hotels/<str:hotel_code>/", hotelbeds_detail),
+    path("api/roadtrips/", roadtrips),
+    path('api/route-polyline/', RoutePolylineView.as_view()),
+
+    path("rezdy-Booking/checkout-session/", RequestCheckoutSessionView.as_view()),
+    path("rezdy-Booking/mark-confirmed/", MarkBookingConfirmedView.as_view()),
+    path("rezdy-Booking/<str:productCode>/", rezdy_product_detail),
+    path("rezdy-Booking/<str:productCode>/availability/", rezdy_availability),
+]
