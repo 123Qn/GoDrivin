@@ -12,7 +12,7 @@ export type HotelMapItem = {
   rateType: string | null;
   checkIn: string | null;
   checkOut: string | null;
-  source: 'hotelbeds' | 'local';
+  source: 'database';
 };
 
 export type HotelDetail = HotelMapItem & {
