@@ -32,7 +32,7 @@ function markerId(code: string) {
   return `hotel-${code}`;
 }
 
-const HOTEL_PRICE_MARKER_DIR = 'hotel-price-marker';
+const HOTEL_PRICE_MARKER_PREFIX = 'godrivin_hotel_price';
 const MAX_MARKER_PRICE = 99999;
 
 /**
@@ -47,9 +47,9 @@ const MAX_MARKER_PRICE = 99999;
 function priceMarkerLayerPaths(price: number | null): string[] {
   if (Platform.OS !== 'android') return [];
 
-  const base = `${HOTEL_PRICE_MARKER_DIR}/base.png`;
+  const base = `${HOTEL_PRICE_MARKER_PREFIX}_base.png`;
   if (price == null || !Number.isFinite(price)) {
-    return [base, `${HOTEL_PRICE_MARKER_DIR}/na.png`];
+    return [base, `${HOTEL_PRICE_MARKER_PREFIX}_na.png`];
   }
 
   const roundedPrice = Math.max(0, Math.min(MAX_MARKER_PRICE, Math.round(price)));
@@ -58,9 +58,9 @@ function priceMarkerLayerPaths(price: number | null): string[] {
 
   return [
     base,
-    `${HOTEL_PRICE_MARKER_DIR}/dollar-${length}.png`,
+    `${HOTEL_PRICE_MARKER_PREFIX}_dollar_${length}.png`,
     ...digits.split('').map(
-      (digit, index) => `${HOTEL_PRICE_MARKER_DIR}/digit-${length}-${index}-${digit}.png`,
+      (digit, index) => `${HOTEL_PRICE_MARKER_PREFIX}_digit_${length}_${index}_${digit}.png`,
     ),
   ];
 }
@@ -370,16 +370,39 @@ export default function NavigationMap() {
           continue;
         }
 
+        // Google Navigation SDK on Android resolves imgPath with
+        // BitmapDescriptorFactory.fromAsset(). Keep these files in the ROOT
+        // android/app/src/main/assets directory and pass only the file name.
+        //
         // Each transparent image has the same dimensions/anchor. Stacking them at
-        // the same lat/lng visually creates one coloured price pin such as `$206`.
-        for (let index = 0; index < layerPaths.length; index += 1) {
+        // the same lat/lng visually creates one HOTEL + price marker.
+        try {
+          for (let index = 0; index < layerPaths.length; index += 1) {
+            await mapViewController.addMarker({
+              id: priceMarkerLayerId(hotel.code, index),
+              position: { lat: hotel.latitude, lng: hotel.longitude },
+              imgPath: layerPaths[index],
+              anchor: { u: 0.5, v: 1.0 },
+              title: hotel.name,
+              snippet: `${priceText} · tap to view`,
+            });
+          }
+        } catch (error) {
+          console.error(
+            `Custom price marker failed for ${hotel.name}; using default marker instead.`,
+            error,
+          );
+
+          // Remove any layers that were added before the decode failed.
+          layerPaths.forEach((_, index) =>
+            mapViewController.removeMarker(priceMarkerLayerId(hotel.code, index)),
+          );
+
           await mapViewController.addMarker({
-            id: priceMarkerLayerId(hotel.code, index),
+            id: markerId(hotel.code),
             position: { lat: hotel.latitude, lng: hotel.longitude },
-            imgPath: layerPaths[index],
             title: hotel.name,
             snippet: `${priceText} · tap to view`,
-            zIndex: 20 + index,
           });
         }
       }
