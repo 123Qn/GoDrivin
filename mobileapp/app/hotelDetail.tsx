@@ -120,7 +120,7 @@ export default function HotelDetailScreen() {
                 {hotel.checkIn} → {hotel.checkOut} · 2 adults
               </Text>
             ) : (
-              <Text style={{ color: '#475569', marginTop: 4 }}>Demo availability</Text>
+              <Text style={{ color: '#475569', marginTop: 4 }}>Current database price</Text>
             )}
           </View>
 
