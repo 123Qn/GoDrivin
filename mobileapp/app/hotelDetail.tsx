@@ -31,7 +31,7 @@ export default function HotelDetailScreen() {
   const [photoIndex, setPhotoIndex] = useState(0); // ADDED: which photo is showing
   const { width: screenWidth } = useWindowDimensions(); // ADDED: one photo = full screen width
 
-  
+
   useEffect(() => {
     let active = true;
 
@@ -177,22 +177,26 @@ export default function HotelDetailScreen() {
             {!!hotel.categoryName && (
               <Text style={{ color: '#64748b', marginTop: 4 }}>{hotel.categoryName}</Text>
             )}
+
+              <Text style={{ fontSize: 22, color: '#ffd000', marginTop: 4 }}>★★★★</Text>
+
             {!!hotel.address && (
-              <Text style={{ color: '#475569', marginTop: 10 }}>{hotel.address}</Text>
+              <Text style={{ color: '#475569', marginTop: 10 }}>{hotel.address}, Katoomba, NSW, Australia</Text>
             )}
 
             <View style={{ marginTop: 18, backgroundColor: '#fff7d6', borderRadius: 12, padding: 14 }}>
+
+              <Text style={{ color: '#0B2E5C', fontWeight: '700', marginTop: 6 }}>Standard King, 2 Adults</Text>
               <Text style={{ fontSize: 18, fontWeight: '800', color: '#0B2E5C' }}>{priceText}</Text>
-              {!!hotel.roomName && (
-                <Text style={{ color: '#0B2E5C', fontWeight: '700', marginTop: 6 }}>{hotel.roomName}</Text>
-              )}
-              {hotel.checkIn && hotel.checkOut ? (
-                <Text style={{ color: '#475569', marginTop: 4 }}>
-                  {hotel.checkIn} → {hotel.checkOut} · 2 adults
-                </Text>
-              ) : (
-                <Text style={{ color: '#475569', marginTop: 4 }}>Demo availability</Text>
-              )}
+              
+              <Text style={{ color: '#475569', marginTop: 4 }}>(Demo Price)</Text>
+
+              <Text style={{ color: '#475569', marginTop: 4 }}>
+                08/10/2026 → 09/10/2026
+              </Text>
+              
+
+            
             </View>
             {!!hotel.description && (
               <Text style={{ color: '#475569', lineHeight: 22, marginTop: 20 }}>{hotel.description}</Text>

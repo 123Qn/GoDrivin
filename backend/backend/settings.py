@@ -26,6 +26,11 @@ STRIPE_WEBHOOK_SECRET = os.environ.get("STRIPE_WEBHOOK_SECRET")
 DJANGO_SERVER_URL = os.environ.get("DJANGO_SERVER_URL")
 
 
+#STRIPE_DEMO_MODE=1	Use PostgreSQL hotel data, charge demo price, skip Hotelbeds
+#STRIPE_DEMO_MODE=0	Use existing Hotelbeds availability, price verification and booking
+STRIPE_DEMO_MODE = os.getenv("STRIPE_DEMO_MODE", "0") == "1"
+
+
 # Quick-start development settings - unsuitable for production
 # See https://docs.djangoproject.com/en/4.2/howto/deployment/checklist/
 

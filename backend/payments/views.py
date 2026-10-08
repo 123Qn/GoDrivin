@@ -237,6 +237,7 @@ import secrets
 import string
 import requests
 from rezdy.hotelbeds import HotelbedsError, check_rate, create_booking, hotel_detail
+from rezdy.models import Hotel
 from .models import HotelBooking
 
 # Max price increase accepted between what the app showed and what we charge, and between payment and booking (2%).
@@ -276,40 +277,103 @@ def create_checkout_session(request):
     if not hotel_code:
         return JsonResponse({"error": "hotel_code is required"}, status=400)
 
-    try:
-        hotel = hotel_detail(hotel_code, data.get("check_in") or None, data.get("check_out") or None)
-        price = hotel.get("price")
-        rate_key = hotel.get("rateKey") or ""
-        currency = (hotel.get("currency") or "AUD").upper()
 
-        if rate_key:  # local demo hotels have no rateKey
-            checked = check_rate(rate_key)
-            price, rate_key = checked["price"], checked["rateKey"]
-            currency = (checked["currency"] or currency).upper()
-    except LookupError:
-        return JsonResponse({"error": "Hotel is no longer available"}, status=404)
-    except ValueError:
-        return JsonResponse({"error": "Invalid hotel code"}, status=400)
-    except (requests.RequestException, HotelbedsError):
-        return JsonResponse({"error": "Could not verify price, please try again"}, status=502)
+    # ------------------------------------------------------------------------
+    demo_mode = getattr(settings, "STRIPE_DEMO_MODE", False)
 
-    if price is None:
-        return JsonResponse({"error": "No bookable price for this hotel"}, status=409)
-    price = Decimal(str(price))
+    if demo_mode:
+        # Require Stripe test mode for demonstration payments.
+        if not (settings.STRIPE_SECRET_KEY or "").startswith("sk_test_"):
+            return JsonResponse(
+                {"error": "Demo payments require Stripe test credentials"},
+                status=503,
+            )
 
-    # The app's amount is only used to detect a price change, never to charge.
-    # A lower price or a small increase (<= 2%) is fine: Stripe shows the final amount.
-    try:
-        shown_amount = Decimal(str(data.get("amount")))
-    except (InvalidOperation, TypeError):
-        return JsonResponse({"error": "amount is required"}, status=400)
-    if price > shown_amount * PRICE_TOLERANCE:
-        return JsonResponse({
-            "code": "PRICE_CHANGED",
-            "error": f"The price has changed to {currency} {price:.2f}. Please go back and review again.",
-            "newPrice": float(price),
-            "currency": currency,
-        }, status=409)
+        # Look up the selected hotel in PostgreSQL.
+        try:
+            db_hotel = Hotel.objects.get(code=hotel_code)
+        except (Hotel.DoesNotExist, ValueError):
+            return JsonResponse(
+                {"error": "Hotel not found in database"},
+                status=404,
+            )
+
+        # Fixed demonstration price, independent of the app's amount.
+        price = Decimal("200.00")
+        currency = "AUD"
+        rate_key = ""
+
+        hotel = {
+            "name": db_hotel.name,
+            "address": str(getattr(db_hotel, "address", "") or ""),
+            "roomName": "Demo room",
+            "checkIn": data.get("check_in") or "",
+            "checkOut": data.get("check_out") or "",
+        }
+
+    else:
+        # Existing Hotelbeds booking behaviour.
+        try:
+            hotel = hotel_detail(
+                hotel_code,
+                data.get("check_in") or None,
+                data.get("check_out") or None
+            )
+
+            price = hotel.get("price")
+            rate_key = hotel.get("rateKey") or ""
+            currency = (hotel.get("currency") or "AUD").upper()
+
+            if rate_key:
+                checked = check_rate(rate_key)
+                price, rate_key = checked["price"], checked["rateKey"]
+                currency = (
+                    checked["currency"] or currency
+                ).upper()
+
+        except LookupError:
+            return JsonResponse(
+                {"error": "Hotel is no longer available"},
+                status=404,
+            )
+        except ValueError:
+            return JsonResponse(
+                {"error": "Invalid hotel code"},
+                status=400,
+            )
+        except (requests.RequestException, HotelbedsError):
+            return JsonResponse(
+                {"error": "Could not verify price, please try again"},
+                status=502,
+            )
+
+        if price is None:
+            return JsonResponse(
+                {"error": "No bookable price for this hotel"},
+                status=409,
+            )
+
+        price = Decimal(str(price))
+
+        # Price validation is only needed for live hotel rates.
+        try:
+            shown_amount = Decimal(str(data.get("amount")))
+        except (InvalidOperation, TypeError):
+            return JsonResponse(
+                {"error": "amount is required"},
+                status=400,
+            )
+
+        if price > shown_amount * PRICE_TOLERANCE:
+            return JsonResponse({
+                "code": "PRICE_CHANGED",
+                "error": (
+                    f"The price has changed to {currency} {price:.2f}. "
+                    "Please go back and review again."
+                ),
+                "newPrice": float(price),
+                "currency": currency,
+            }, status=409)
 
     booking = HotelBooking.objects.create(
         order_number=_new_order_number(),
@@ -351,7 +415,10 @@ def create_checkout_session(request):
             "cancel_url": "https://example.com/payment/cancel",
             "customer_email": booking.guest_email,
             "client_reference_id": booking.order_number,
-            "metadata": {"order_number": booking.order_number},
+            "metadata": {
+                "order_number": booking.order_number,
+                "demo_mode": "true" if demo_mode else "false",
+            },
             "submit_type": "book",
         })
     except Exception as e:
@@ -429,7 +496,28 @@ def _send_booking_email(booking: HotelBooking) -> None:
     if not HotelBooking.objects.filter(pk=booking.pk, email_sent=False).update(email_sent=True):
         return
 
-    if booking.status == "CONFIRMED":
+    if (
+        booking.status == "CONFIRMED"
+        and booking.hotelbeds_reference.startswith("DEMO-")
+    ):
+        subject = f"Demo payment confirmed – {booking.order_number}"
+
+        body = f"""Hi {booking.guest_first_name},
+
+Your demonstration payment was successful.
+
+Hotel: {booking.hotel_name}
+Payment amount: {booking.currency} {booking.price:.2f}
+Demo reference: {booking.order_number}
+
+This was a test payment only.
+No real hotel reservation has been created.
+
+Go Drivin
+""" 
+    
+    
+    elif booking.status == "CONFIRMED":
         subject = f"Booking confirmed – {booking.hotel_name} ({booking.order_number})"
         body = f"""Hi {booking.guest_first_name},
 Thank you for booking with Go Drivin. Your stay is confirmed.

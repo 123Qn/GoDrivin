@@ -78,7 +78,7 @@ type AllHotelsResponse = {
 };
 
 export async function getDatabaseHotels(): Promise<HotelMapItem[]> {
-  const response = await fetch(`${API_BASE_URL}/api/all-hotels/`);
+  const response = await fetch(`${API_BASE_URL}/api/hotel-map-locations/`);
 
   if (!response.ok) {
     throw new Error(
@@ -160,6 +160,8 @@ export async function getDatabaseHotelDetail(
         ? path
         : `https://photos.hotelbeds.com/giata/bigger/${path.replace(/^\/+/, '')}`
     );
+
+    
 
   return {
     code: String(data.code),

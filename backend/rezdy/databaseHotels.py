@@ -79,7 +79,7 @@ def allHotels(request):
 def hotelMapLocations(request):
     hotels = (
         Hotel.objects
-        .filter(zone_code__in=[34, 35, 36])
+        .filter(zone_code__in=[34])
         .values("code", "name", "latitude", "longitude")
     )
 
@@ -95,8 +95,10 @@ def hotelMapLocations(request):
         if hotel["latitude"] is not None
         and hotel["longitude"] is not None
         # ranrange(2): rand number between 0 and 2. So only shows random 1/3 of hotels to avoid clutter
-        and random.rangrange(3) == 0
+        #and random.randrange(3) == 0
     ]
+    print(len(result))
+    print("---------------------------------")
 
     return JsonResponse({"hotels": result})
 
