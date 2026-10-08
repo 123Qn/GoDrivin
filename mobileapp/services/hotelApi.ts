@@ -177,7 +177,7 @@ export async function getDatabaseHotelDetail(
     imageUrls,
 
     // Demonstration price
-    price: 200,
+    price: 205.05,
     currency: 'AUD',
 
     // No live booking availability is being requested

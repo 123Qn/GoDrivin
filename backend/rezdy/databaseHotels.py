@@ -100,6 +100,9 @@ def hotelMapLocations(request):
     print(len(result))
     print("---------------------------------")
 
+    # Only return 8 hotels to avoid clutter on map
+    result = result[:8]
+
     return JsonResponse({"hotels": result})
 
 
