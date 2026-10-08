@@ -15,6 +15,8 @@ from rezdy.views import (
     hotelbeds_nearby,
     hotelbeds_detail,
 )
+from rezdy.allHotels import allHotels
+
 from authenticator.views import (
     GoogleLogin,
     FacebookLogin,
@@ -44,6 +46,8 @@ urlpatterns = [
     path("api/hotels/<str:hotel_code>/", hotelbeds_detail),
     path("api/roadtrips/", roadtrips),
     path('api/route-polyline/', RoutePolylineView.as_view()),
+
+    path("api/all-hotels/", allHotels),
 
     path("rezdy-Booking/checkout-session/", RequestCheckoutSessionView.as_view()),
     path("rezdy-Booking/mark-confirmed/", MarkBookingConfirmedView.as_view()),

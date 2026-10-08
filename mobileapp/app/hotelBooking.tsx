@@ -47,7 +47,7 @@ export default function HotelBookingPlaceholder() {
         firstName: firstName.trim(),
         lastName: lastName.trim(),
         email: email.trim(),
-        phone: phone.replace(/[\s-]/g, ''), // gửi dạng gọn: +61412345678
+        phone: phone.replace(/[\s-]/g, ''), 
       },
     });
   }
