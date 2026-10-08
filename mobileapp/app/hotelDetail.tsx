@@ -178,29 +178,117 @@ export default function HotelDetailScreen() {
               <Text style={{ color: '#64748b', marginTop: 4 }}>{hotel.categoryName}</Text>
             )}
 
-              <Text style={{ fontSize: 22, color: '#ffd000', marginTop: 4 }}>★★★★</Text>
+              
 
             {!!hotel.address && (
               <Text style={{ color: '#475569', marginTop: 10 }}>{hotel.address}, Katoomba, NSW, Australia</Text>
             )}
 
-            <View style={{ marginTop: 18, backgroundColor: '#fff7d6', borderRadius: 12, padding: 14 }}>
+            <Text style={{ fontSize: 22, color: '#ffd000', marginTop: 4 }}>★★★★</Text>
 
-              <Text style={{ color: '#0B2E5C', fontWeight: '700', marginTop: 6 }}>Standard King, 2 Adults</Text>
-              <Text style={{ fontSize: 18, fontWeight: '800', color: '#0B2E5C' }}>{priceText}</Text>
-              
-              <Text style={{ color: '#475569', marginTop: 4 }}>(Demo Price)</Text>
-
-              <Text style={{ color: '#475569', marginTop: 4 }}>
-                08/10/2026 → 09/10/2026
-              </Text>
-              
-
-            
-            </View>
             {!!hotel.description && (
               <Text style={{ color: '#475569', lineHeight: 22, marginTop: 20 }}>{hotel.description}</Text>
             )}
+
+
+            {/* Room selection */}
+            <View style={{ marginTop: 18 }}>
+
+              <Text
+                style={{
+                  fontSize: 18,
+                  fontWeight: '800',
+                  color: '#0B2E5C',
+                  marginBottom: 12,
+                }}
+              >
+                Select a room:
+              </Text>
+
+              {/* Selected room */}
+              <View
+                style={{
+                  flexDirection: 'row',
+                  alignItems: 'flex-start',
+                  backgroundColor: '#fff7d6',
+                  borderRadius: 12,
+                  borderWidth: 2,
+                  borderColor: '#0B2E5C',
+                  padding: 14,
+                }}
+              >
+                <Ionicons
+                  name="radio-button-on"
+                  size={24}
+                  color="#0B2E5C"
+                  style={{ marginRight: 12, marginTop: 4 }}
+                />
+
+                <View style={{ flex: 1 }}>
+                  <Text
+                    style={{
+                      color: '#0B2E5C',
+                      fontWeight: '700',
+                      marginTop: 6,
+                    }}
+                  >
+                    Standard King, 2 Adults
+                  </Text>
+
+                  <Text
+                    style={{
+                      fontSize: 18,
+                      fontWeight: '800',
+                      color: '#0B2E5C',
+                    }}
+                  >
+                    {priceText}
+                  </Text>
+
+                  <Text style={{ color: '#475569', marginTop: 4 }}>
+                    (Demo Price)
+                  </Text>
+
+                  <Text style={{ color: '#475569', marginTop: 4 }}>
+                    08/10/2026 → 09/10/2026
+                  </Text>
+                </View>
+              </View>
+
+              {/* Disabled room option */}
+              <View
+                style={{
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  backgroundColor: '#f1f5f9',
+                  borderRadius: 12,
+                  borderWidth: 1,
+                  borderColor: '#e2e8f0',
+                  padding: 14,
+                  marginTop: 10,
+                  opacity: 0.65,
+                }}
+              >
+                <Ionicons
+                  name="radio-button-off"
+                  size={24}
+                  color="#94a3b8"
+                  style={{ marginRight: 12 }}
+                />
+
+                <Text
+                  style={{
+                    color: '#64748b',
+                    fontWeight: '600',
+                  }}
+                >
+                  No other room types available
+                </Text>
+              </View>
+
+            </View>
+            
+
 
             <TouchableOpacity
               onPress={() =>

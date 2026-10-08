@@ -19,8 +19,9 @@ export default function HotelBookingPlaceholder() {
   const nameParts = userInfo?.name?.trim().split(/\s+/) ?? [];
   const [firstName, setFirstName] = useState(nameParts[0] ?? '');
   const [lastName, setLastName] = useState(nameParts.slice(1).join(' '));
+  const [userAddress, setUserAddress] = useState('123 Main Street, Sydney NSW 2000');
   const [email, setEmail] = useState(userInfo?.email ?? '');
-  const [phone, setPhone] = useState('');
+  const [phone, setPhone] = useState('+61 412 345 678');
 
   function submitPlaceholder() {
     if (!firstName.trim() || !lastName.trim() || !email.trim()) {
@@ -46,6 +47,7 @@ export default function HotelBookingPlaceholder() {
         currency: currency ?? 'AUD',
         firstName: firstName.trim(),
         lastName: lastName.trim(),
+        userAddress: userAddress ?? '',
         email: email.trim(),
         phone: phone.replace(/[\s-]/g, ''), 
       },
@@ -84,6 +86,9 @@ export default function HotelBookingPlaceholder() {
 
       <Text style={labelStyle}>Last name</Text>
       <TextInput value={lastName} onChangeText={setLastName} autoCapitalize="words" style={inputStyle} />
+
+      <Text style={labelStyle}>Address</Text>
+      <TextInput value={userAddress} onChangeText={setUserAddress} autoCapitalize="words" style={inputStyle} />     
 
       <Text style={labelStyle}>Email</Text>
       <TextInput value={email} onChangeText={setEmail} keyboardType="email-address" autoCapitalize="none" style={inputStyle} />

@@ -18,7 +18,7 @@ export default function StripePaymentScreen() {
 
     const {
         hotelCode, hotelName, address, roomName, checkIn, checkOut, price, currency,
-        firstName, lastName, email, phone,
+        firstName, lastName, userAddress, email, phone,
     } = useLocalSearchParams<{
         hotelCode?: string;
         hotelName?: string;
@@ -30,6 +30,7 @@ export default function StripePaymentScreen() {
         currency?: string;
         firstName?: string;
         lastName?: string;
+        userAddress?: string;
         email?: string;
         phone?: string;
     }>();
@@ -112,7 +113,7 @@ export default function StripePaymentScreen() {
                     </Text>
                     {!!address && (
                         <Text className="self-center font-gothic text-[#64748b] text-center mt-1">
-                            {address}
+                            {address}, Katoomba, NSW, Australia
                         </Text>
                     )}
                     {!!roomName && (
@@ -130,6 +131,7 @@ export default function StripePaymentScreen() {
                     <View className="mt-6 p-4 rounded-[12px] border border-[#cbd5e1]">
                         <Text className="font-gothic-bold text-[#12365D] text-[16px] mb-2">Guest details</Text>
                         <Text className="font-gothic text-[#334155]">Name: {firstName} {lastName}</Text>
+                        {!!userAddress && <Text className="font-gothic text-[#334155]">Address: {userAddress}</Text>}
                         <Text className="font-gothic text-[#334155]">Email: {email}</Text>
                         {!!phone && <Text className="font-gothic text-[#334155]">Phone: {phone}</Text>}
                     </View>

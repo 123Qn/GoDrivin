@@ -299,7 +299,7 @@ def create_checkout_session(request):
             )
 
         # Fixed demonstration price, independent of the app's amount.
-        price = Decimal("200.00")
+        price = Decimal("205.50")
         currency = "AUD"
         rate_key = ""
 

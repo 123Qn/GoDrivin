@@ -148,7 +148,7 @@ export default function NavigationMap() {
 
   const startNavigation = useCallback(async () => {
     if (!selectedPoints.length) {
-      Snackbar.show({ text: 'No valid trip stops were selected.', duration: Snackbar.LENGTH_SHORT });
+      //Snackbar.show({ text: 'No valid trip stops were selected.', duration: Snackbar.LENGTH_SHORT });
       return;
     }
 
