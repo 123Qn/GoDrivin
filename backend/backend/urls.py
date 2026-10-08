@@ -15,7 +15,8 @@ from rezdy.views import (
     hotelbeds_nearby,
     hotelbeds_detail,
 )
-from rezdy.allHotels import allHotels
+from rezdy.get_hotelbeds_hotels import get_hotelbeds_hotels
+from rezdy.databaseHotels import allHotels, hotelMapLocations, hotelDetails
 
 from authenticator.views import (
     GoogleLogin,
@@ -41,13 +42,18 @@ urlpatterns = [
     path("auth/logout/", LogoutView.as_view(), name="logout"),
     path("auth/verify/", VerifySessionView.as_view(), name="verify_session"),
 
+    path("get-hotelbeds-hotels/", get_hotelbeds_hotels), # to get hotel info from API into DB
+    path("api/all-hotels/", allHotels),
+    path("api/hotel-map-locations/", hotelMapLocations), # to get hotel info from DB for nav-map pins
+    path("api/hotel-details/<int:code>/", hotelDetails), # to get hotel info for hotelDetail.tsx screen
+
     path("api/venues/", venues),
     path("api/hotels/nearby/", hotelbeds_nearby),
     path("api/hotels/<str:hotel_code>/", hotelbeds_detail),
     path("api/roadtrips/", roadtrips),
     path('api/route-polyline/', RoutePolylineView.as_view()),
 
-    path("api/all-hotels/", allHotels),
+    
 
     path("rezdy-Booking/checkout-session/", RequestCheckoutSessionView.as_view()),
     path("rezdy-Booking/mark-confirmed/", MarkBookingConfirmedView.as_view()),

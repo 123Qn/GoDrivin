@@ -4,6 +4,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import {useFocusEffect,useLocalSearchParams,useRouter,} from 'expo-router';
 import { request, PERMISSIONS, RESULTS } from 'react-native-permissions';
 import { Snackbar } from 'react-native-snackbar';
+import { getDatabaseHotels, type HotelMapItem } from '@/services/hotelApi';
 
 import {
   CameraPerspective,
@@ -18,7 +19,7 @@ import {
   useNavigation,
 } from '@googlemaps/react-native-navigation-sdk';
 
-import { getNearbyHotels, type HotelMapItem } from '@/services/hotelApi';
+
 
 type TripPoint = {
   name: string;
@@ -249,7 +250,7 @@ export default function NavigationMap() {
     setOnLocationChanged(() => {
       if (mounted.current) setHasLocation(true);
     });
-    setOnRawLocationChanged((event) => console.log('Raw location:', event));
+    //setOnRawLocationChanged((event) => console.log('Raw location:', event));
 
     return () => removeAllListeners();
   }, [
@@ -270,29 +271,25 @@ export default function NavigationMap() {
     }
   }, [hasLocation, isNavigationInitialized, startNavigation]);
 
-  // Load Hotelbeds availability around the middle of the selected road trip.
-  useEffect(() => {
-    if (!selectedPoints.length) return;
-    let active = true;
+  // Load hotels from the Django database.
+useEffect(() => {
+  let active = true;
 
-    const centre = selectedPoints.reduce(
-      (sum, point) => ({
-        latitude: sum.latitude + point.latitude / selectedPoints.length,
-        longitude: sum.longitude + point.longitude / selectedPoints.length,
-      }),
-      { latitude: 0, longitude: 0 },
-    );
+  getDatabaseHotels()
+    .then((items) => {
+      if (active && mounted.current) {
+        setHotels(items);
+        console.log(`Loaded ${items.length} database hotels`);
+      }
+    })
+    .catch((error) => {
+      console.error('Failed to load database hotels:', error);
+    });
 
-    getNearbyHotels(centre.latitude, centre.longitude)
-      .then((items) => {
-        if (active && mounted.current) setHotels(items);
-      })
-      .catch((error) => console.error('Failed to load Hotelbeds hotels:', error));
-
-    return () => {
-      active = false;
-    };
-  }, [selectedPoints]);
+  return () => {
+    active = false;
+  };
+}, []);
 
   // Hotels are part of the navigation experience, so draw them automatically once
   // both the native map and Hotelbeds result are ready.
@@ -416,7 +413,7 @@ export default function NavigationMap() {
         {tripName}
       </Text>
       <Text style={{ color: '#64748b', textAlign: 'center', fontSize: 12 }}>
-        {hotels.length ? `${hotels.length} bookable hotels shown on route` : 'Loading hotels…'}
+        {hotels.length} hotels loaded from database
       </Text>
 
       <View style={{ flexDirection: 'row', justifyContent: 'space-around', padding: 10 }}>

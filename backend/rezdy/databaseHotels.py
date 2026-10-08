@@ -3,6 +3,7 @@ from django.http import JsonResponse
 from django.views.decorators.http import require_GET
 
 from .models import Hotel
+import random
 
 
 def _to_float(value):
@@ -72,3 +73,46 @@ def allHotels(request):
         result.append(hotel_data)
 
     return JsonResponse({"hotels": result})
+
+# Returns the info needed for navigation-map pins
+@require_GET
+def hotelMapLocations(request):
+    hotels = (
+        Hotel.objects
+        .filter(zone_code__in=[34, 35, 36])
+        .values("code", "name", "latitude", "longitude")
+    )
+
+    
+    result = [
+        {
+            "code": hotel["code"],
+            "name": hotel["name"],
+            "latitude": float(hotel["latitude"]),
+            "longitude": float(hotel["longitude"]),
+        }
+        for hotel in hotels
+        if hotel["latitude"] is not None
+        and hotel["longitude"] is not None
+        # ranrange(2): rand number between 0 and 2. So only shows random 1/3 of hotels to avoid clutter
+        and random.rangrange(3) == 0
+    ]
+
+    return JsonResponse({"hotels": result})
+
+
+
+from django.shortcuts import get_object_or_404
+# For hotelDetail.tsx screen, when user clicks a hotel pin
+@require_GET
+def hotelDetails(request, code):
+    hotel = get_object_or_404(
+        Hotel.objects.prefetch_related("images"),
+        code=code
+    )
+
+    hotel_data = model_to_dict(hotel)
+
+    hotel_data["images"] = _rows(hotel.images, "hotel")
+
+    return JsonResponse(hotel_data)

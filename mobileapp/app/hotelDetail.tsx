@@ -12,7 +12,10 @@ import { Stack, router, useLocalSearchParams } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { getHotelDetail, type HotelDetail } from '@/services/hotelApi';
+import {
+  getDatabaseHotelDetail,
+  type HotelDetail
+} from '@/services/hotelApi';
 
 export default function HotelDetailScreen() {
   const { hotelCode, checkIn, checkOut, hotelName } = useLocalSearchParams<{
@@ -28,26 +31,45 @@ export default function HotelDetailScreen() {
   const [photoIndex, setPhotoIndex] = useState(0); // ADDED: which photo is showing
   const { width: screenWidth } = useWindowDimensions(); // ADDED: one photo = full screen width
 
+  
   useEffect(() => {
     let active = true;
+
     setLoading(true);
     setError(null);
+    setPhotoIndex(0);
 
-    getHotelDetail(hotelCode, checkIn || undefined, checkOut || undefined)
+    if (!hotelCode) {
+      setError('No hotel was selected');
+      setLoading(false);
+      return;
+    }
+
+    getDatabaseHotelDetail(hotelCode)
       .then((data) => {
-        if (active) setHotel(data);
+        if (active) {
+          setHotel(data);
+        }
       })
       .catch((err) => {
-        if (active) setError(err instanceof Error ? err.message : 'Could not load hotel');
+        if (active) {
+          setError(
+            err instanceof Error
+              ? err.message
+              : 'Could not load hotel'
+          );
+        }
       })
       .finally(() => {
-        if (active) setLoading(false);
+        if (active) {
+          setLoading(false);
+        }
       });
 
     return () => {
       active = false;
     };
-  }, [checkIn, checkOut, hotelCode]);
+  }, [hotelCode]);
 
   const header = {
     headerShown: true,
