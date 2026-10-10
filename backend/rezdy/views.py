@@ -1,7 +1,7 @@
 from django.shortcuts import render
 from .models import Product, ProductPriceOption, ProductBookingField, ProductImage, ProductLocationAddress, Booking, User
 from .models import ParticipatingVenue, RoadTrip
-from .hotelbeds import nearby_hotels, hotel_detail
+from .hotel_repository import nearby_hotels, hotel_detail
 
 
 # Create your views here.
@@ -332,33 +332,31 @@ def venues(request):
     return JsonResponse(data, safe=False)
 
 
-def hotelbeds_nearby(request):
-    """Return Hotelbeds availability around the requested map centre.
+def hotels_nearby(request):
+    """Return nearby hotels from PostgreSQL only.
 
-    Falls back to ParticipatingVenue rows when Hotelbeds credentials are absent,
-    which keeps the complete mobile interaction testable offline/local.
+    The stored `ParticipatingVenue.specialPrice` value is the current price exposed
+    to the mobile app. No Hotelbeds HTTP request is made when navigation opens.
     """
     try:
         latitude = float(request.GET.get("latitude"))
         longitude = float(request.GET.get("longitude"))
+        radius_km = float(request.GET.get("radius", 15))
     except (TypeError, ValueError):
-        return JsonResponse({"error": "latitude and longitude are required"}, status=400)
+        return JsonResponse({"error": "valid latitude and longitude are required"}, status=400)
 
-    try:
-        hotels = nearby_hotels(
-            latitude=latitude,
-            longitude=longitude,
-            radius_km=float(request.GET.get("radius", 15)),
-            check_in=request.GET.get("checkIn"),
-            check_out=request.GET.get("checkOut"),
-            adults=int(request.GET.get("adults", 2)),
-        )
-        return JsonResponse(hotels, safe=False)
-    except requests.RequestException as exc:
-        return JsonResponse({"error": f"Hotelbeds request failed: {exc}"}, status=502)
+    hotels = nearby_hotels(
+        latitude=latitude,
+        longitude=longitude,
+        radius_km=radius_km,
+        check_in=request.GET.get("checkIn"),
+        check_out=request.GET.get("checkOut"),
+        adults=int(request.GET.get("adults", 2)),
+    )
+    return JsonResponse(hotels, safe=False)
 
 
-def hotelbeds_detail(request, hotel_code):
+def hotel_detail_view(request, hotel_code):
     try:
         hotel = hotel_detail(
             code=hotel_code,
@@ -369,8 +367,6 @@ def hotelbeds_detail(request, hotel_code):
         return JsonResponse(hotel)
     except LookupError as exc:
         return JsonResponse({"error": str(exc)}, status=404)
-    except requests.RequestException as exc:
-        return JsonResponse({"error": f"Hotelbeds request failed: {exc}"}, status=502)
 
 
 # return all the venues in the ParticipatingVenue table as JSON

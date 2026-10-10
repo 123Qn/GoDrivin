@@ -33,6 +33,36 @@ function markerId(code: string) {
   return `hotel-${code}`;
 }
 
+const MAX_MARKER_PRICE = 99999;
+
+/**
+ * Android marker images are generated natively from this special imgPath value.
+ *
+ * The number is supplied by the Django/PostgreSQL hotel response (`hotel.price`).
+ * No Hotelbeds request is made here.
+ *
+ * Example:
+ *   hotel.price = 206
+ *   -> "godrivin-hotel-price://206"
+ *   -> native Android draws:
+ *
+ *      ┌──────────────┐
+ *      │    HOTEL     │
+ *      │     $206     │
+ *      └──────▼───────┘
+ */
+function hotelPriceMarkerImage(price: number | null): string | undefined {
+  if (Platform.OS !== 'android') return undefined;
+
+  if (price == null || !Number.isFinite(price)) {
+    return 'godrivin-hotel-price://NA';
+  }
+
+  const roundedPrice = Math.max(0, Math.min(MAX_MARKER_PRICE, Math.round(price)));
+  return `godrivin-hotel-price://${roundedPrice}`;
+}
+
+
 export default function NavigationMap() {
   const router = useRouter();
   const { points, tripName } = useLocalSearchParams<{
@@ -93,7 +123,9 @@ export default function NavigationMap() {
   }, [points]);
 
   const hotelByMarkerId = useMemo(() => {
-    return new Map(hotels.map((hotel) => [markerId(hotel.code), hotel]));
+    const byMarker = new Map<string, HotelMapItem>();
+    hotels.forEach((hotel) => byMarker.set(markerId(hotel.code), hotel));
+    return byMarker;
   }, [hotels]);
 
   useEffect(() => {
@@ -271,20 +303,24 @@ export default function NavigationMap() {
     }
   }, [hasLocation, isNavigationInitialized, startNavigation]);
 
-  // Load hotels from the Django database.
-useEffect(() => {
-  let active = true;
+  // Load nearby hotel rows and their current stored prices from the database.
+  useEffect(() => {
+    if (!selectedPoints.length) return;
+    let active = true;
 
-  getDatabaseHotels()
-    .then((items) => {
-      if (active && mounted.current) {
-        setHotels(items);
-        console.log(`Loaded ${items.length} database hotels`);
-      }
-    })
-    .catch((error) => {
-      console.error('Failed to load database hotels:', error);
-    });
+    const centre = selectedPoints.reduce(
+      (sum, point) => ({
+        latitude: sum.latitude + point.latitude / selectedPoints.length,
+        longitude: sum.longitude + point.longitude / selectedPoints.length,
+      }),
+      { latitude: 0, longitude: 0 },
+    );
+
+    getNearbyHotels(centre.latitude, centre.longitude)
+      .then((items) => {
+        if (active && mounted.current) setHotels(items);
+      })
+      .catch((error) => console.error('Failed to load database hotels:', error));
 
   return () => {
     active = false;
@@ -292,7 +328,7 @@ useEffect(() => {
 }, []);
 
   // Hotels are part of the navigation experience, so draw them automatically once
-  // both the native map and Hotelbeds result are ready.
+  // both the native map and database result are ready.
   useEffect(() => {
     if (!mapReady || !mapViewController || !hotels.length) return;
     let cancelled = false;
@@ -300,19 +336,42 @@ useEffect(() => {
     async function drawHotels() {
       for (const hotel of hotels) {
         if (cancelled) return;
-        await mapViewController.addMarker({
-          id: markerId(hotel.code),
-          position: { lat: hotel.latitude, lng: hotel.longitude },
-          title: hotel.name,
-          snippet:
-            hotel.price == null
-              ? 'Tap to view hotel'
-              : `${hotel.currency ?? ''} $${hotel.price.toFixed(0)} · tap to view`,
-        });
+
+        const priceText =
+          hotel.price == null
+            ? 'Price unavailable'
+            : `${hotel.currency ?? 'AUD'} $${hotel.price.toFixed(0)}`;
+
+        const imagePath = hotelPriceMarkerImage(hotel.price);
+
+        try {
+          await mapViewController.addMarker({
+            id: markerId(hotel.code),
+            position: { lat: hotel.latitude, lng: hotel.longitude },
+            ...(imagePath ? { imgPath: imagePath } : {}),
+            anchor: { u: 0.5, v: 1.0 },
+            title: hotel.name,
+            snippet: `${priceText} · tap to view`,
+          });
+        } catch (error) {
+          console.error(
+            `Dynamic HOTEL price marker failed for ${hotel.name}; using default marker instead.`,
+            error,
+          );
+
+          // The hotel remains usable even if the custom native renderer is unavailable.
+          await mapViewController.addMarker({
+            id: markerId(hotel.code),
+            position: { lat: hotel.latitude, lng: hotel.longitude },
+            title: hotel.name,
+            snippet: `${priceText} · tap to view`,
+          });
+        }
       }
     }
 
-    drawHotels().catch((error) => console.error('Could not draw hotel markers:', error));
+    drawHotels().catch((error) => console.error('Could not draw hotel price markers:', error));
+
     return () => {
       cancelled = true;
       hotels.forEach((hotel) => mapViewController.removeMarker(markerId(hotel.code)));
