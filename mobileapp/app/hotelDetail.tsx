@@ -18,11 +18,12 @@ import {
 } from '@/services/hotelApi';
 
 export default function HotelDetailScreen() {
-  const { hotelCode, checkIn, checkOut, hotelName } = useLocalSearchParams<{
+  const { hotelCode, checkIn, checkOut, hotelName, markerPrice } = useLocalSearchParams<{
     hotelCode: string;
     checkIn?: string;
     checkOut?: string;
     hotelName?: string;
+    markerPrice?: string;
   }>();
 
   const [hotel, setHotel] = useState<HotelDetail | null>(null);
@@ -48,7 +49,23 @@ export default function HotelDetailScreen() {
     getDatabaseHotelDetail(hotelCode)
       .then((data) => {
         if (active) {
-          setHotel(data);
+          const parsedPrice =
+            markerPrice != null && markerPrice.trim() !== ''
+              ? Number(markerPrice)
+              : null;
+
+          const validMarkerPrice =
+            parsedPrice !== null &&
+            Number.isFinite(parsedPrice) &&
+            parsedPrice >= 0;
+
+          setHotel({
+            ...data,
+
+            // Use the same price as the clicked marker
+            price: validMarkerPrice ? parsedPrice : data.price,
+            currency: validMarkerPrice ? 'AUD' : data.currency,
+          });
         }
       })
       .catch((err) => {
@@ -69,7 +86,7 @@ export default function HotelDetailScreen() {
     return () => {
       active = false;
     };
-  }, [hotelCode]);
+  }, [hotelCode, markerPrice]);
 
   const header = {
     headerShown: true,
@@ -115,7 +132,7 @@ export default function HotelDetailScreen() {
 
   const priceText =
     hotel.price == null
-      ? 'Price available after rate check'
+      ? 'Unable to get price.'
       : `${hotel.currency ?? ''} $${hotel.price.toFixed(2)}`;
   const photos: string[] = hotel.imageUrls?.length
     ? hotel.imageUrls

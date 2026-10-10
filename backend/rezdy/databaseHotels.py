@@ -90,6 +90,8 @@ def hotelMapLocations(request):
             "name": hotel["name"],
             "latitude": float(hotel["latitude"]),
             "longitude": float(hotel["longitude"]),
+
+            "price": 205.05
         }
         for hotel in hotels
         if hotel["latitude"] is not None

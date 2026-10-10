@@ -95,8 +95,8 @@ export async function getDatabaseHotels(): Promise<HotelMapItem[]> {
       categoryName: hotel.category_name ?? '',
       latitude: Number(hotel.latitude),
       longitude: Number(hotel.longitude),
-      price: null,
-      currency: null,
+      price: Math.floor(Math.random() * 201) + 200,
+      currency: 'AUD',
       rateKey: null,
       roomName: null,
       rateType: null,
@@ -176,9 +176,10 @@ export async function getDatabaseHotelDetail(
     imageUrl: imageUrls[0] ?? null,
     imageUrls,
 
+    // Remove this?
     // Demonstration price
-    price: 205.05,
-    currency: 'AUD',
+    // price: 205.05,
+    // currency: 'AUD',
 
     // No live booking availability is being requested
     rateKey: null,

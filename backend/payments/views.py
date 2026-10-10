@@ -289,6 +289,7 @@ def create_checkout_session(request):
                 status=503,
             )
 
+
         # Look up the selected hotel in PostgreSQL.
         try:
             db_hotel = Hotel.objects.get(code=hotel_code)
@@ -298,10 +299,30 @@ def create_checkout_session(request):
                 status=404,
             )
 
-        # Fixed demonstration price, independent of the app's amount.
-        price = Decimal("205.50")
+        # Get the demonstration price sent by React Native.
+        try:
+            price = Decimal(str(data["amount"]))
+        except (KeyError, TypeError, InvalidOperation):
+            return JsonResponse(
+                {"error": "Invalid demonstration price"},
+                status=400,
+            )
+
+        # Validate the expected demo price range ($200–$400).
+        if (
+            not price.is_finite()
+            or not Decimal("200") <= price <= Decimal("400")
+            or price != price.to_integral_value()
+        ):
+            return JsonResponse(
+                {"error": "Demo price must be a whole dollar amount between $200 and $400"},
+                status=400,
+            )
+
+        price = price.quantize(Decimal("0.01"))
         currency = "AUD"
         rate_key = ""
+
 
         hotel = {
             "name": db_hotel.name,

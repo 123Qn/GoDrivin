@@ -303,29 +303,27 @@ export default function NavigationMap() {
     }
   }, [hasLocation, isNavigationInitialized, startNavigation]);
 
-  // Load nearby hotel rows and their current stored prices from the database.
+
+  // Load hotels and their stored prices from the Django database.
   useEffect(() => {
-    if (!selectedPoints.length) return;
     let active = true;
 
-    const centre = selectedPoints.reduce(
-      (sum, point) => ({
-        latitude: sum.latitude + point.latitude / selectedPoints.length,
-        longitude: sum.longitude + point.longitude / selectedPoints.length,
-      }),
-      { latitude: 0, longitude: 0 },
-    );
-
-    getNearbyHotels(centre.latitude, centre.longitude)
+    getDatabaseHotels()
       .then((items) => {
-        if (active && mounted.current) setHotels(items);
+        if (active && mounted.current) {
+          setHotels(items);
+          console.log(`Loaded ${items.length} database hotels`);
+        }
       })
-      .catch((error) => console.error('Failed to load database hotels:', error));
+      .catch((error) => {
+        console.error('Failed to load database hotels:', error);
+      });
 
-  return () => {
-    active = false;
-  };
-}, []);
+    return () => {
+      active = false;
+    };
+  }, []);
+
 
   // Hotels are part of the navigation experience, so draw them automatically once
   // both the native map and database result are ready.
@@ -336,7 +334,7 @@ export default function NavigationMap() {
     async function drawHotels() {
       for (const hotel of hotels) {
         if (cancelled) return;
-
+        
         const priceText =
           hotel.price == null
             ? 'Price unavailable'
@@ -401,6 +399,9 @@ export default function NavigationMap() {
           checkIn: hotel.checkIn ?? '',
           checkOut: hotel.checkOut ?? '',
           hotelName: hotel.name,
+
+          // Pass the price displayed on the clicked marker
+          markerPrice: hotel.price == null ? '' : String(hotel.price),
         },
       });
     },
