@@ -399,6 +399,7 @@ export default function NavigationMap() {
           checkIn: hotel.checkIn ?? '',
           checkOut: hotel.checkOut ?? '',
           hotelName: hotel.name,
+          hotelStars: hotel.categoryName, // caregoryName contains the stars as a string. E.g. "THREE"
 
           // Pass the price displayed on the clicked marker
           markerPrice: hotel.price == null ? '' : String(hotel.price),
