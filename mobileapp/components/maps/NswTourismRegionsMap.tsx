@@ -15,6 +15,7 @@ export default function NswTourismRegionsMap({ onRegionPress }: Props) {
       viewBox={NSW_VIEWBOX}
       regions={NSW_TOURISM_REGIONS}
       onRegionPress={onRegionPress}
+      initialSelectedId="blue-mountains"  // Added to fix issue of blue mountains tile not being yellow by default
       selectedFill="#FFBD00"
       defaultFill="#00A7BD"
       stroke="#fff"
