@@ -23,6 +23,7 @@ export default function HotelDetailScreen() {
     checkIn?: string;
     checkOut?: string;
     hotelName?: string;
+    //hotelStars?: string;
     markerPrice?: string;
   }>();
 
@@ -134,11 +135,40 @@ export default function HotelDetailScreen() {
     hotel.price == null
       ? 'Unable to get price.'
       : `${hotel.currency ?? ''} $${hotel.price.toFixed(2)}`;
-  const photos: string[] = hotel.imageUrls?.length
+
+  
+  // Get today's date
+  const today = new Date();
+
+  // Get tomorrow's date
+  const tomorrow = new Date(today);
+  tomorrow.setDate(today.getDate() + 1);
+
+  // Format dates as DD/MM/YYYY
+  const formatDate = (date: Date) => {
+    const day = String(date.getDate()).padStart(2, '0');
+    const month = String(date.getMonth() + 1).padStart(2, '0');
+    const year = date.getFullYear();
+
+    return `${day}/${month}/${year}`;
+  };
+
+
+  // Changed to fix errors with some hotels' images
+  const rawPhotos = hotel.imageUrls?.length
     ? hotel.imageUrls
     : hotel.imageUrl
       ? [hotel.imageUrl]
       : [];
+  const photos: string[] = [
+    ...new Set(
+      rawPhotos.filter(
+        (url): url is string =>
+          typeof url === 'string' &&
+          /^https?:\/\/\S+$/i.test(url)
+      )
+    )
+  ];
   return (
     <View style={{ flex: 1, backgroundColor: '#fff' }}>
       <Stack.Screen options={header} />
@@ -155,14 +185,23 @@ export default function HotelDetailScreen() {
                   setPhotoIndex(Math.round(e.nativeEvent.contentOffset.x / screenWidth))
                 }
               >
-                {photos.map((url) => (
+                {/* Edited to deal with errors */}
+                {photos.map((url, index) => (
                   <Image
-                    key={url}
+                    key={`${index}-${url}`}
                     source={{ uri: url }}
                     style={{ width: screenWidth, height: 240 }}
                     resizeMode="cover"
+                    onError={(event) => {
+                      console.error(
+                        `Failed to load image ${index + 1} for ${hotel.name}:`,
+                        url,
+                        event.nativeEvent.error
+                      );
+                    }}
                   />
                 ))}
+
               </ScrollView>
 
               {/* Photo counter, e.g. "2 / 8" */}
@@ -201,7 +240,29 @@ export default function HotelDetailScreen() {
               <Text style={{ color: '#475569', marginTop: 10 }}>{hotel.address}, Katoomba, NSW, Australia</Text>
             )}
 
-            <Text style={{ fontSize: 22, color: '#ffd000', marginTop: 4 }}>★★★★</Text>
+            <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: 8 }}>
+
+              {/* Full stars */}
+              {Array.from({ length: hotel.fullStars ?? 0 }).map((_, index) => (
+                <Image
+                  key={`full-${index}`}
+                  source={require('../assets/stars/starFull.png')}
+                  style={{ width: 18, height: 18 }}
+                  resizeMode="contain"
+                />
+              ))}
+
+              {/* Half stars */}
+              {Array.from({ length: hotel.halfStars ?? 0 }).map((_, index) => (
+                <Image
+                  key={`half-${index}`}
+                  source={require('../assets/stars/starHalf.png')}
+                  style={{ width: 18, height: 18 }}
+                  resizeMode="contain"
+                />
+              ))}
+
+            </View>
 
             {!!hotel.description && (
               <Text style={{ color: '#475569', lineHeight: 22, marginTop: 20 }}>{hotel.description}</Text>
@@ -266,9 +327,11 @@ export default function HotelDetailScreen() {
                     (Demo Price)
                   </Text>
 
+                  {/* Check-in/check-out dates. Today and tomorrow for demo purposes*/}
                   <Text style={{ color: '#475569', marginTop: 4 }}>
-                    08/10/2026 → 09/10/2026
+                    {formatDate(today)} → {formatDate(tomorrow)}
                   </Text>
+
                 </View>
               </View>
 

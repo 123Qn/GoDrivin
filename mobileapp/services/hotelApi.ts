@@ -3,10 +3,11 @@ import { API_BASE_URL } from '@/lib/apiconfig';
 export type HotelMapItem = {
   code: string;
   name: string;
-  categoryName: string;
+  //categoryName: string;
   latitude: number;
   longitude: number;
   price: number | null;
+
   currency: string | null;
   rateKey: string | null;
   roomName: string | null;
@@ -152,14 +153,29 @@ export async function getDatabaseHotelDetail(
   const data: DatabaseHotelDetail = await response.json();
 
   // Convert stored Hotelbeds image paths into usable image URLs.
-  const imageUrls = (data.images ?? [])
-    .map((image) => image.path)
-    .filter((path): path is string => Boolean(path))
-    .map((path) =>
-      path.startsWith('https://') || path.startsWith('http://')
-        ? path
-        : `https://photos.hotelbeds.com/giata/bigger/${path.replace(/^\/+/, '')}`
-    );
+  // Edit: now removes duplicate images, protects against "unexpected" data types.
+  const imageUrls = [
+    ...new Set(
+      (data.images ?? [])
+        .map((image) => image.path)
+        .filter(
+          (path): path is string =>
+            typeof path === 'string' && path.trim().length > 0
+        )
+        .map((path) => {
+          const trimmed = path.trim();
+
+          if (/^https?:\/\//i.test(trimmed)) {
+            return trimmed;
+          }
+
+          return (
+            'https://photos.hotelbeds.com/giata/bigger/' +
+            trimmed.replace(/^\/+/, '')
+          );
+        })
+    )
+  ];
 
     
 
@@ -167,6 +183,11 @@ export async function getDatabaseHotelDetail(
     code: String(data.code),
     name: data.name,
     categoryName: data.category_name ?? '',
+
+    // Temporary demonstration star ratings
+    fullStars: Math.floor(Math.random() * 2) + 3, // Random number: 3 or 4
+    halfStars: Math.floor(Math.random() * 2),     // Random number: 0 or 1
+
     latitude: Number(data.latitude),
     longitude: Number(data.longitude),
 

@@ -11,6 +11,7 @@ type Props = {
   viewBox: string;
   regions: TourismRegion[];
   onRegionPress: (regionId: string, label: string) => void;
+  initialSelectedId?: string; // Added to fix issue of blue mountains tile not being yellow by default
   selectedFill?: string;
   defaultFill?: string;
   stroke?: string;
@@ -21,12 +22,15 @@ export default function TourismRegionsMap({
   viewBox,
   regions,
   onRegionPress,
+  initialSelectedId,
   selectedFill = '#FFBD00',
   defaultFill = '#00A7BD',
   stroke = '#fff',
   strokeWidth = 1,
 }: Props) {
-  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [selectedId, setSelectedId] = useState<string | null>(
+    initialSelectedId ?? null
+  );
 
   const handlePress = (regionId: string, label: string) => {
     setSelectedId(regionId);
