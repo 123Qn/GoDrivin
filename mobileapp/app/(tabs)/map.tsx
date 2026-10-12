@@ -10,11 +10,6 @@ import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { fetchRoutePolyline, type LatLng } from '@/services/adventureStages';
 
-// ---------------------------------------------------------------
-// File Test Only
-// ---------------------------------------------------------------
-
-
 
 // Points coming from Adventure
 type IncomingPoint = {
@@ -129,18 +124,66 @@ export default function Map() {
 
   // Add markers and route to the Google Navigation SDK MapView.
   useEffect(() => {
-    if (!mapViewController || !mapReady) {
+    if (
+      !mapViewController ||
+      !mapReady ||
+      routeCoords.length < 2
+    ) {
       return;
     }
 
     const controller = mapViewController;
+    let cancelled = false;
 
     async function populateMap() {
       try {
-        controller.clearMapView();
+        // Wait for the map to finish clearing
+        await controller.clearMapView();
 
-        // Adventure points
+        if (cancelled) return;
+
+        // Convert route coordinates to Navigation SDK format
+        const polylinePoints = routeCoords.map((coordinate) => ({
+          lat: coordinate.latitude,
+          lng: coordinate.longitude,
+        }));
+
+        console.log('Polyline points:', polylinePoints.length);
+
+        // Check for invalid coordinates
+        const invalidPoints = polylinePoints.filter(
+          (point) =>
+            !Number.isFinite(point.lat) ||
+            !Number.isFinite(point.lng) ||
+            Math.abs(point.lat) > 90 ||
+            Math.abs(point.lng) > 180
+        );
+
+        console.log('Invalid polyline points:', invalidPoints.length);
+
+        if (invalidPoints.length > 0) {
+          console.log('Invalid points:', invalidPoints);
+          return;
+        }
+
+        // Add the route polyline
+        const polyline = await controller.addPolyline({
+          id: 'route',
+          points: polylinePoints,
+          color: '#0000ff',
+          width: 8,
+          visible: true,
+          zIndex: 10,
+        });
+
+        //console.log('Polyline added:', polyline);
+
+        if (cancelled) return;
+
+        // Add adventure markers
         for (let index = 0; index < incomingPoints.length; index++) {
+          if (cancelled) return;
+
           const point = incomingPoints[index];
 
           await controller.addMarker({
@@ -153,24 +196,24 @@ export default function Map() {
           });
         }
 
-        // Route polyline
-        if (routeCoords.length > 0) {
-          await controller.addPolyline({
-            id: 'route',
-            points: routeCoords.map((coordinate) => ({
-              lat: coordinate.latitude,
-              lng: coordinate.longitude,
-            })),
-            color: '#eecb05',
-            width: 4,
-          });
-        }
+        console.log('Finished populating map');
+
+        // Check which polylines are actually registered
+        const polylines = await controller.getPolylines();
+
+        //console.log('Polylines currently on map:', polylines);
+
       } catch (err) {
-        console.log('Failed to populate map:', err);
+        console.error('Failed to populate map:', err);
       }
     }
 
     populateMap();
+
+    return () => {
+      cancelled = true;
+    };
+
   }, [
     mapViewController,
     mapReady,

@@ -378,6 +378,9 @@ Your demonstration payment was successful.
 
 Hotel: {booking.hotel_name}
 Payment amount: {booking.currency} {booking.price:.2f}
+Check-In Date: {booking.check_in}
+Check-Out Date: {booking.check_out}
+
 Demo reference: {booking.order_number}
 
 This was a test payment only.
