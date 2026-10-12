@@ -17,6 +17,62 @@ import {
   type HotelDetail
 } from '@/services/hotelApi';
 
+
+// Fix the addresses returned by hotelbeds api (e.g. Main St, 26 -> 26 Main St)
+function formatHotelAddress(address: string): string {
+  // Remove extra spaces and standardise number ranges
+  const cleaned = address
+    .trim()
+    .replace(/\s+/g, ' ')
+    .replace(/(\d)\s*-\s*(\d)/g, '$1-$2');
+
+  // Check whether the address ends with ", number"
+  // Supports numbers such as 88, 12A, and 218-224
+  const match = cleaned.match(
+    /^(.+?),\s*(\d+[A-Za-z]?(?:-\d+[A-Za-z]?)?)$/
+  );
+
+  // No trailing number: leave the address unchanged
+  if (!match) {
+    return cleaned;
+  }
+
+  const streetPart = match[1].trim();
+  const trailingNumber = match[2];
+
+  // Check whether the street already starts with a number
+  const leadingMatch = streetPart.match(
+    /^(\d+[A-Za-z]?(?:-\d+[A-Za-z]?)?)\s+(.+)$/
+  );
+
+  if (leadingMatch) {
+    const leadingNumber = leadingMatch[1];
+    const streetName = leadingMatch[2];
+
+    // Same number appears twice: remove the duplicate
+    if (leadingNumber === trailingNumber) {
+      return streetPart;
+    }
+
+    // Example: "218 Katoomba Street, 218-224"
+    // Keep the more complete number range
+    if (
+      trailingNumber.includes('-') &&
+      trailingNumber.split('-')[0] === leadingNumber
+    ) {
+      return `${trailingNumber} ${streetName}`;
+    }
+
+    // Conflicting numbers: keep the original address
+    return cleaned;
+  }
+
+  // Example: "Lurline Street, 88" -> "88 Lurline Street"
+  return `${trailingNumber} ${streetPart}`;
+}
+
+
+
 export default function HotelDetailScreen() {
   const { hotelCode, checkIn, checkOut, hotelName, markerPrice } = useLocalSearchParams<{
     hotelCode: string;
@@ -193,7 +249,7 @@ export default function HotelDetailScreen() {
                     style={{ width: screenWidth, height: 240 }}
                     resizeMode="cover"
                     onError={(event) => {
-                      console.error(
+                      console.log(
                         `Failed to load image ${index + 1} for ${hotel.name}:`,
                         url,
                         event.nativeEvent.error
@@ -237,7 +293,9 @@ export default function HotelDetailScreen() {
               
 
             {!!hotel.address && (
-              <Text style={{ color: '#475569', marginTop: 10 }}>{hotel.address}, Katoomba, NSW, Australia</Text>
+              <Text style={{ color: '#475569', marginTop: 10 }}>
+                {formatHotelAddress(hotel.address)}, Katoomba, NSW, Australia
+              </Text>
             )}
 
             <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: 8 }}>
@@ -383,7 +441,9 @@ export default function HotelDetailScreen() {
                     price: hotel.price == null ? '' : String(hotel.price),
                     currency: hotel.currency ?? '',
                     roomName: hotel.roomName ?? '',
-                    address: hotel.address ?? '',
+                    address: hotel.address
+                      ? formatHotelAddress(hotel.address)
+                      : '', 
                   },
                 })
               }

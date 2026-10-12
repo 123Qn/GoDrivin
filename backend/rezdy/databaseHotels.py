@@ -103,7 +103,8 @@ def hotelMapLocations(request):
     print("---------------------------------")
 
     # Only return 8 hotels to avoid clutter on map
-    result = result[:8]
+    #result = result[:8]
+    result = result[8:16]
 
     return JsonResponse({"hotels": result})
 
