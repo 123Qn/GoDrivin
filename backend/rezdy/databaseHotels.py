@@ -1,7 +1,7 @@
 from django.forms.models import model_to_dict
 from django.http import JsonResponse
 from django.views.decorators.http import require_GET
-
+from rezdy.utils.geoLocation import haversine
 from .models import Hotel
 import random
 
@@ -43,7 +43,6 @@ def allHotels(request):
         hotel_data = model_to_dict(hotel)
         hotel_data["latitude"] = _to_float(hotel.latitude)
         hotel_data["longitude"] = _to_float(hotel.longitude)
-
         hotel_data["phones"] = _rows(hotel.phones, "hotel")
         hotel_data["interest_points"] = _rows(hotel.interest_points, "hotel")
         hotel_data["issues"] = _rows(hotel.issues, "hotel")
@@ -90,21 +89,29 @@ def hotelMapLocations(request):
             "name": hotel["name"],
             "latitude": float(hotel["latitude"]),
             "longitude": float(hotel["longitude"]),
-
-            "price": 205.05
+            #"price": 205.05
         }
         for hotel in hotels
         if hotel["latitude"] is not None
         and hotel["longitude"] is not None
-        # ranrange(2): rand number between 0 and 2. So only shows random 1/3 of hotels to avoid clutter
-        #and random.randrange(3) == 0
+        # Use Andy's haversine function. Radius 15 km
+        # First lat/long are the hard-coded co-ords used by front-end
+        and haversine(-33.7031, 150.2907, float(hotel["latitude"]), float(hotel["longitude"])) < 15
     ]
     print(len(result))
     print("---------------------------------")
 
     # Only return 8 hotels to avoid clutter on map
     #result = result[:8]
-    result = result[8:16]
+
+    for hotel in hotels:
+        distance = haversine(-33.7031, 150.2907, float(hotel["latitude"]), float(hotel["longitude"]))
+        print(f"{hotel["name"]}")
+        print(f"Distance: {distance} km.")
+
+    # Only return these hotels to avoid clutter:
+    partialHotelList = [4,6,12,14,19,21,22]
+    result = [result[i] for i in partialHotelList]
 
     return JsonResponse({"hotels": result})
 
