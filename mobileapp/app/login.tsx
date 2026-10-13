@@ -44,11 +44,13 @@ export default function LoginScreen() {
 
   // `redirect` comes from the URL (anyone can open godrivin://login?redirect=...),
   // so only internal paths are allowed.
-  const leaveLogin = useCallback(() => {
-    if (isSafeRedirect(redirect)) router.replace(redirect as any);
-    else if (router.canGoBack()) router.back();
-    else router.replace('/(tabs)');
-  }, [redirect, router]);
+const leaveLogin = useCallback(() => {
+  // Clear every screen left over from before login (guest or previous account)
+  if (router.canDismiss()) router.dismissAll();
+
+  if (isSafeRedirect(redirect)) router.replace(redirect as any);
+  else router.replace('/(tabs)');
+}, [redirect, router]);
 
   // Leave once a token exists. Also covers opening /login while already signed in.
   useEffect(() => {

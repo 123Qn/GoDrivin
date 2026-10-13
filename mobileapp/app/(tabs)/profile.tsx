@@ -41,6 +41,8 @@ export default function ProfileScreen() {
       }
     }
     logout();
+       if (router.canDismiss()) router.dismissAll();
+    router.replace('/login');
     setIsLoggingOut(false);
   };
   const handleDeleteAccount = () => {
@@ -59,9 +61,9 @@ export default function ProfileScreen() {
       ]
     );
   };
-  const handleGoToLogin = () => {
-    router.push('/login');
-  };
+const handleGoToLogin = () => {
+  router.push('/login');
+};
   const displayName = userInfo?.name || (isGuest ? 'Guest' : 'User');
   const displayEmail = userInfo?.email || (isGuest ? 'Browsing as guest' : '');
   return (
