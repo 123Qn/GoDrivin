@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from 'react'; // ADDED
 import { View, Text, TouchableOpacity } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
+import { useAuth } from '@/context/AuthContext';
+import { markBookingReceived } from '@/lib/bookingStorage';
 
 
 //
@@ -12,14 +14,44 @@ const API_URL = process.env.EXPO_PUBLIC_API_URL; // ADDED
 
 export default function PaymentSuccessScreen() {
     const router = useRouter();
+    const { userInfo } = useAuth();
 
-    const { session_id } = useLocalSearchParams<{
+    const {
+        session_id, order_number, status, hotel_reference,
+        hotel_name, address, room_name, check_in, check_out, total,
+    } = useLocalSearchParams<{
         session_id?: string;
+        order_number?: string;
+        status?: string;
+        hotel_reference?: string;
+        hotel_name?: string;
+        address?: string;
+        room_name?: string;
+        check_in?: string;
+        check_out?: string;
+        total?: string;
     }>();
+
+    // Booking details sent by the backend in the success link (same as the email)
+    const linkDetails = {
+        hotelName: hotel_name ?? '',
+        address: address ?? '',
+        roomName: room_name ?? '',
+        checkIn: check_in ?? '',
+        checkOut: check_out ?? '',
+        total: total ?? '',
+    };
 
     // ADDED: status of the confirmation email
     const [emailStatus, setEmailStatus] = useState('Sending confirmation email...');
     const requested = useRef(false);
+
+    // The booking reference arrives in the link from the success page: save it straight away
+    useEffect(() => {
+        if (!session_id || !order_number || status !== 'CONFIRMED') return;
+        markBookingReceived(userInfo?.email, session_id, order_number, hotel_reference, linkDetails)
+            .catch((error) => console.log('Could not save received booking:', error));
+    }, [session_id, order_number, status]);
 
     // ADDED: ask the backend to send the confirmation email (backend checks with Stripe that it's paid)
     useEffect(() => {
@@ -34,6 +66,12 @@ export default function PaymentSuccessScreen() {
             .then(async (res) => {
                 const data = await res.json();
                 if (!res.ok) throw new Error(data.error || 'Could not send email');
+
+                // Backup: save the booking here too, in case the link had no booking reference
+                if (data.orderNumber) {
+                    markBookingReceived(userInfo?.email, session_id, data.orderNumber, data.hotelbedsReference, linkDetails)
+                        .catch((error) => console.log('Could not save received booking:', error));
+                }
 
                 setEmailStatus(
                     data.sent
@@ -63,9 +101,9 @@ export default function PaymentSuccessScreen() {
                 Thank you for your payment.
             </Text>
 
-            {session_id && (
-                <Text style={{ marginTop: 10 }}>
-                    Session: {session_id}
+            {!!order_number && (
+                <Text style={{ marginTop: 10, fontWeight: 'bold' }}>
+                    Booking reference: {order_number}
                 </Text>
             )}
 
