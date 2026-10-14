@@ -40,7 +40,7 @@ function markerId(code: string) {
 
 // The starting point for the simulated GPS location (West Katoomba)
 const START_LAT = -33.7031;
-const START_LONG = 150.2907;
+const START_LONG = 150.2908;
 
 const MAX_MARKER_PRICE = 99999;
 
@@ -284,7 +284,7 @@ export default function NavigationMap() {
       }
 
       await navigationController.startGuidance();
-      if (simulationEnabled && simulationStarted) {
+      if (gpsMode === 'simulated' && simulationStarted) {
         navigationController.simulator.simulateLocationsAlongExistingRoute({ speedMultiplier: 5 });
       }
     });
@@ -395,7 +395,7 @@ export default function NavigationMap() {
       pausedForHotel.current = true;
       try {
         await navigationController.stopGuidance();
-        if (simulationEnabled && simulationStarted && !simulationPaused) {
+        if (gpsMode === 'simulated' && simulationStarted && !simulationPaused) {
           navigationController.simulator.pauseLocationSimulation();
           setSimulationPaused(true);
         }
@@ -430,7 +430,7 @@ export default function NavigationMap() {
       navigationController.startGuidance().catch((error) =>
         console.error('Could not resume guidance:', error),
       );
-      if (simulationEnabled && simulationStarted) {
+      if (gpsMode === 'simulated' && simulationStarted) {
         navigationController.simulator.resumeLocationSimulation();
         setSimulationPaused(false);
       }
