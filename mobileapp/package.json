@@ -41,6 +41,7 @@
     "expo-vector-icons": "^10.0.1",
     "expo-web-browser": "~57.0.3",
     "hermes-compiler": "^250829098.0.19",
+    "libphonenumber-js": "^1.13.15",
     "nativewind": "^4.2.6",
     "react": "19.2.3",
     "react-dom": "19.2.3",

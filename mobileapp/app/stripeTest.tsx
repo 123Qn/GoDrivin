@@ -119,7 +119,7 @@ export default function StripePaymentScreen() {
                     </Text>
                     {!!address && (
                         <Text className="self-center font-gothic text-[#64748b] text-center mt-1">
-                            {address}, Katoomba, NSW, Australia
+                            {address}
                         </Text>
                     )}
                     {!!roomName && (

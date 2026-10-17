@@ -192,6 +192,13 @@ export default function HotelDetailScreen() {
       : `${hotel.currency ?? ''} $${hotel.price.toFixed(2)}`;
 
   const roomLabel = hotel.roomName || 'Standard King';
+  const fullAddress = [
+    hotel.address ? formatHotelAddress(hotel.address) : '',
+    [hotel.city, hotel.stateCode === 'NS' ? 'NSW' : hotel.stateCode, hotel.postalCode]
+      .filter(Boolean)
+      .join(' '),
+    hotel.countryCode === 'AU' ? 'Australia' : hotel.countryCode,
+  ].filter(Boolean).join(', ');
   // Get today's date
   const today = new Date();
 
@@ -297,11 +304,11 @@ export default function HotelDetailScreen() {
               <Text style={{ color: '#64748b', marginTop: 4 }}>{hotel.categoryName}</Text>
             )}
 
-              
 
-            {!!hotel.address && (
+
+            {!!fullAddress && (
               <Text style={{ color: '#475569', marginTop: 10 }}>
-                {formatHotelAddress(hotel.address)}, Katoomba, NSW, Australia
+                {fullAddress}
               </Text>
             )}
 
@@ -432,7 +439,7 @@ export default function HotelDetailScreen() {
               </View>
 
             </View>
-            
+
 
 
             <TouchableOpacity
@@ -450,9 +457,7 @@ export default function HotelDetailScreen() {
                     price: hotel.price == null ? '' : String(hotel.price),
                     currency: hotel.currency ?? '',
                     roomName: roomLabel,
-                    address: hotel.address
-                      ? formatHotelAddress(hotel.address)
-                      : '', 
+                    address: fullAddress,
                   },
                 })
               }
