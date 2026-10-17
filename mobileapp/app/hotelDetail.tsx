@@ -157,7 +157,6 @@ export default function HotelDetailScreen() {
         style={{ flexDirection: 'row', alignItems: 'center', paddingHorizontal: 8 }}
       >
         <Ionicons name="arrow-back" size={20} color="#fff" />
-        <Text style={{ color: '#fff', marginLeft: 4, fontWeight: '700' }}>Navigation</Text>
       </TouchableOpacity>
     ),
   };
