@@ -1,4 +1,4 @@
-import { API_BASE_URL } from '@/lib/apiconfig';
+import { API_BASE_URL } from "@/lib/apiconfig";
 
 export type HotelMapItem = {
   code: string;
@@ -14,11 +14,15 @@ export type HotelMapItem = {
   rateType: string | null;
   checkIn: string | null;
   checkOut: string | null;
-  source: 'database';
+  source: "database";
 };
 
 export type HotelDetail = HotelMapItem & {
   address: string;
+  city?: string;
+  stateCode?: string;
+  postalCode?: string;
+  countryCode?: string;
   description: string;
   imageUrl: string | null;
   imageUrls?: string[];
@@ -31,11 +35,13 @@ export async function getNearbyHotels(
   const params = new URLSearchParams({
     latitude: String(latitude),
     longitude: String(longitude),
-    radius: '15',
-    adults: '2',
+    radius: "15",
+    adults: "2",
   });
 
-  const response = await fetch(`${API_BASE_URL}/api/hotels/nearby/?${params.toString()}`);
+  const response = await fetch(
+    `${API_BASE_URL}/api/hotels/nearby/?${params.toString()}`,
+  );
   if (!response.ok) {
     const body = await response.json().catch(() => ({}));
     throw new Error(body.error ?? `Could not load hotels (${response.status})`);
@@ -49,9 +55,9 @@ export async function getHotelDetail(
   checkIn?: string,
   checkOut?: string,
 ): Promise<HotelDetail> {
-  const params = new URLSearchParams({ adults: '2' });
-  if (checkIn) params.set('checkIn', checkIn);
-  if (checkOut) params.set('checkOut', checkOut);
+  const params = new URLSearchParams({ adults: "2" });
+  if (checkIn) params.set("checkIn", checkIn);
+  if (checkOut) params.set("checkOut", checkOut);
 
   const response = await fetch(
     `${API_BASE_URL}/api/hotels/${encodeURIComponent(code)}/?${params.toString()}`,
@@ -82,9 +88,7 @@ export async function getDatabaseHotels(): Promise<HotelMapItem[]> {
   const response = await fetch(`${API_BASE_URL}/api/hotel-map-locations/`);
 
   if (!response.ok) {
-    throw new Error(
-      `Could not load database hotels (${response.status})`
-    );
+    throw new Error(`Could not load database hotels (${response.status})`);
   }
 
   const data: AllHotelsResponse = await response.json();
@@ -93,17 +97,17 @@ export async function getDatabaseHotels(): Promise<HotelMapItem[]> {
     .map((hotel): HotelMapItem => ({
       code: String(hotel.code),
       name: hotel.name,
-      categoryName: hotel.category_name ?? '',
+      categoryName: hotel.category_name ?? "",
       latitude: Number(hotel.latitude),
       longitude: Number(hotel.longitude),
       price: Math.floor(Math.random() * 201) + 200,
-      currency: 'AUD',
+      currency: "AUD",
       rateKey: null,
       roomName: null,
       rateType: null,
       checkIn: null,
       checkOut: null,
-      source: 'local',
+      source: "local",
     }))
     .filter(
       (hotel) =>
@@ -112,7 +116,7 @@ export async function getDatabaseHotels(): Promise<HotelMapItem[]> {
         hotel.latitude >= -90 &&
         hotel.latitude <= 90 &&
         hotel.longitude >= -180 &&
-        hotel.longitude <= 180
+        hotel.longitude <= 180,
     );
 }
 
@@ -127,7 +131,10 @@ type DatabaseHotelDetail = {
   name: string;
   latitude: number | string | null;
   longitude: number | string | null;
-
+  city?: string | null;
+  state_code?: string | null;
+  postal_code?: string | null;
+  country_code?: string | null;
   description?: string | null;
   address?: string | null;
   category_name?: string | null;
@@ -137,17 +144,14 @@ type DatabaseHotelDetail = {
 
 // For hotelDetail.tsx
 export async function getDatabaseHotelDetail(
-  code: string
+  code: string,
 ): Promise<HotelDetail> {
-
   const response = await fetch(
-    `${API_BASE_URL}/api/hotel-details/${encodeURIComponent(code)}/`
+    `${API_BASE_URL}/api/hotel-details/${encodeURIComponent(code)}/`,
   );
 
   if (!response.ok) {
-    throw new Error(
-      `Could not load database hotel (${response.status})`
-    );
+    throw new Error(`Could not load database hotel (${response.status})`);
   }
 
   const data: DatabaseHotelDetail = await response.json();
@@ -160,7 +164,7 @@ export async function getDatabaseHotelDetail(
         .map((image) => image.path)
         .filter(
           (path): path is string =>
-            typeof path === 'string' && path.trim().length > 0
+            typeof path === "string" && path.trim().length > 0,
         )
         .map((path) => {
           const trimmed = path.trim();
@@ -170,32 +174,34 @@ export async function getDatabaseHotelDetail(
           }
 
           return (
-            'https://photos.hotelbeds.com/giata/bigger/' +
-            trimmed.replace(/^\/+/, '')
+            "https://photos.hotelbeds.com/giata/bigger/" +
+            trimmed.replace(/^\/+/, "")
           );
-        })
-    )
+        }),
+    ),
   ];
-
-    
 
   return {
     code: String(data.code),
     name: data.name,
-    categoryName: data.category_name ?? '',
+    categoryName: data.category_name ?? "",
 
     // Temporary demonstration star ratings
     fullStars: Math.floor(Math.random() * 2) + 3, // Random number: 3 or 4
-    halfStars: Math.floor(Math.random() * 2),     // Random number: 0 or 1
+    halfStars: Math.floor(Math.random() * 2), // Random number: 0 or 1
 
     latitude: Number(data.latitude),
     longitude: Number(data.longitude),
 
-    address: data.address ?? '',
-    description: data.description ?? '',
+    address: data.address ?? "",
+    description: data.description ?? "",
 
     imageUrl: imageUrls[0] ?? null,
     imageUrls,
+    city: data.city ?? "",
+    stateCode: data.state_code ?? "",
+    postalCode: data.postal_code ?? "",
+    countryCode: data.country_code ?? "",
 
     // Remove this?
     // Demonstration price
@@ -204,10 +210,10 @@ export async function getDatabaseHotelDetail(
 
     // No live booking availability is being requested
     rateKey: null,
-    roomName: data.room_name ?? '',
+    roomName: data.room_name ?? "",
     rateType: null,
     checkIn: null,
     checkOut: null,
-    source: 'local',
+    source: "local",
   };
 }
