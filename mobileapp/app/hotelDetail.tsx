@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import {
   ActivityIndicator,
   Image,
+  Alert,
   ScrollView,
   Text,
   TouchableOpacity,
@@ -12,7 +13,8 @@ import { Stack, router, useLocalSearchParams } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import ImageView from 'react-native-image-viewing';
-
+import { useAuth } from '../context/AuthContext';
+import { loadReceivedBookings } from '@/lib/bookingStorage';
 import {
   getDatabaseHotelDetail,
   type HotelDetail
@@ -89,6 +91,7 @@ export default function HotelDetailScreen() {
   const [error, setError] = useState<string | null>(null);
   const [photoIndex, setPhotoIndex] = useState(0); // ADDED: which photo is showing
   const { width: screenWidth } = useWindowDimensions(); // ADDED: one photo = full screen width
+  const { userInfo } = useAuth(); // used to find this user's saved bookings
   const [viewerVisible, setViewerVisible] = useState(false); // Added for image viewer
   const [viewerImageIndex, setViewerImageIndex] = useState(0);  // Added for image viewer
 
@@ -160,7 +163,6 @@ export default function HotelDetailScreen() {
         style={{ flexDirection: 'row', alignItems: 'center', paddingHorizontal: 8 }}
       >
         <Ionicons name="arrow-back" size={20} color="#fff" />
-        <Text style={{ color: '#fff', marginLeft: 4, fontWeight: '700' }}>Navigation</Text>
       </TouchableOpacity>
     ),
   };
@@ -195,7 +197,14 @@ export default function HotelDetailScreen() {
       ? 'Unable to get price.'
       : `${hotel.currency ?? ''} $${hotel.price.toFixed(2)}`;
 
-  
+  const roomLabel = hotel.roomName || 'Standard King';
+  const fullAddress = [
+    hotel.address ? formatHotelAddress(hotel.address) : '',
+    [hotel.city, hotel.stateCode === 'NS' ? 'NSW' : hotel.stateCode, hotel.postalCode]
+      .filter(Boolean)
+      .join(' '),
+    hotel.countryCode === 'AU' ? 'Australia' : hotel.countryCode,
+  ].filter(Boolean).join(', ');
   // Get today's date
   const today = new Date();
 
@@ -236,6 +245,34 @@ export default function HotelDetailScreen() {
       )
     )
   ];
+
+    async function handleContinue() {
+    // Stop the user booking the same hotel for the same dates twice
+    const bookings = await loadReceivedBookings(userInfo?.email);
+    const alreadyBooked = bookings.some(
+      (b) => b.hotelName === hotel!.name && b.checkIn === formatDate(today)
+    );
+
+    if (alreadyBooked) {
+      Alert.alert('Already booked', 'You already have a booking at this hotel for these dates.');
+      return;
+    }
+
+    router.push({
+      pathname: '/hotelBooking',
+      params: {
+        hotelCode: hotel!.code,
+        hotelName: hotel!.name,
+        rateKey: hotel!.rateKey ?? '',
+        checkIn: formatDate(today),
+        checkOut: formatDate(tomorrow),
+        price: hotel!.price == null ? '' : String(hotel!.price),
+        currency: hotel!.currency ?? '',
+        roomName: roomLabel,
+        address: fullAddress,
+      },
+    });
+  }
 
   const viewerImages = photos.map((url) => ({
     uri: url,
@@ -314,11 +351,11 @@ export default function HotelDetailScreen() {
               <Text style={{ color: '#64748b', marginTop: 4 }}>{hotel.categoryName}</Text>
             )}
 
-              
 
-            {!!hotel.address && (
+
+            {!!fullAddress && (
               <Text style={{ color: '#475569', marginTop: 10 }}>
-                {formatHotelAddress(hotel.address)}, Katoomba, NSW, Australia
+                {fullAddress}
               </Text>
             )}
 
@@ -392,7 +429,7 @@ export default function HotelDetailScreen() {
                       marginTop: 6,
                     }}
                   >
-                    Standard King, 2 Adults
+                    {roomLabel}, 2 Adults
                   </Text>
 
                   <Text
@@ -449,30 +486,11 @@ export default function HotelDetailScreen() {
               </View>
 
             </View>
-            
+
 
 
             <TouchableOpacity
-              onPress={() =>
-                router.push({
-                  pathname: '/hotelBooking',
-                  params: {
-                    hotelCode: hotel.code,
-                    hotelName: hotel.name,
-                    rateKey: hotel.rateKey ?? '',
-                    //checkIn: hotel.checkIn ?? '',
-                    //checkOut: hotel.checkOut ?? '',
-                    checkIn: formatDate(today),
-                    checkOut: formatDate(tomorrow),
-                    price: hotel.price == null ? '' : String(hotel.price),
-                    currency: hotel.currency ?? '',
-                    roomName: hotel.roomName ?? '',
-                    address: hotel.address
-                      ? formatHotelAddress(hotel.address)
-                      : '', 
-                  },
-                })
-              }
+              onPress={handleContinue}
               style={{ marginTop: 26, backgroundColor: '#0B2E5C', borderRadius: 12, paddingVertical: 16, alignItems: 'center' }}
             >
               <Text style={{ color: '#fff', fontWeight: '800', fontSize: 16 }}>Continue to booking</Text>

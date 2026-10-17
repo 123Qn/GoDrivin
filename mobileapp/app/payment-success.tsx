@@ -114,7 +114,7 @@ export default function PaymentSuccessScreen() {
 
             <TouchableOpacity
                 className="self-start self-center bg-[#FFBD00] py-3 px-6 rounded-[20px]"
-                onPress={() => router.replace('/navigationMap')}
+                onPress={() => router.dismissTo('/navigationMap')}
             >
                 <Text className="font-gothic-bold text-[#12365D] text-[16px] tracking-[0.5px]">Return to Map</Text>
             </TouchableOpacity>
