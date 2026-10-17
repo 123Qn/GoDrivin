@@ -10,7 +10,8 @@ from django.http import HttpResponse, JsonResponse
 from django.views.decorators.http import require_POST
 from django.views.decorators.csrf import csrf_exempt
 from stripe import StripeClient
-
+from urllib.parse import urlencode
+from django.utils.html import escape
 
 client = StripeClient(settings.STRIPE_SECRET_KEY)
 
@@ -47,41 +48,48 @@ Go Drivin
 # The success page after a successful stripe payment
 def payment_success(request):
     session_id = request.GET.get("session_id", "")
-
-    app_url = (
-        f"godrivin://payment-success"
-        f"?session_id={session_id}"
-    )
-
+    params = {"session_id": session_id}
+ 
+    try:
+        booking = finalize_booking(session_id)  # books the room + sends the email (only once)
+        params.update({
+            "order_number": booking.order_number,
+            "status": booking.status,
+            "hotel_reference": booking.hotelbeds_reference,
+            "hotel_name": booking.hotel_name,
+            "address": booking.address,
+            "room_name": booking.room_name,
+            "check_in": booking.check_in,
+            "check_out": booking.check_out,
+            "total": f"{booking.currency} {booking.price:.2f}",
+        })
+    except Exception as e:
+        print(f"payment_success: could not finalize {session_id}: {e}")
+ 
+    app_url = "godrivin://payment-success?" + urlencode(params)
+    safe_url = escape(app_url)
+ 
     html = f"""
     <!DOCTYPE html>
     <html>
         <head>
             <title>Payment Successful</title>
-
+            <meta name="viewport" content="width=device-width, initial-scale=1">
             <script>
                 window.onload = function() {{
-                    window.location.href = "{app_url}";
+                    window.location.href = {json.dumps(app_url)};
                 }};
             </script>
         </head>
-
         <body>
             <h1>Payment successful</h1>
-
             <p>Your payment has been completed successfully.</p>
-
-            <p>
-                <a href="{app_url}">
-                    Return to Go Drivin
-                </a>
-            </p>
+            <p>Booking reference: <b>{escape(params.get("order_number", "-"))}</b></p>
+            <p><a href="{safe_url}">Return to Go Drivin</a></p>
         </body>
     </html>
     """
-
     return HttpResponse(html)
-
 # #############################################################################
 import secrets
 import string

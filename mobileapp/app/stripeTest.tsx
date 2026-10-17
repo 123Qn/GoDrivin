@@ -1,15 +1,16 @@
 import React, { useState } from 'react';
 import {
-  Text,
-  View,
-  TouchableOpacity,
-  ScrollView,
-  Linking,
-  Alert,
-  ActivityIndicator,
+    Text,
+    View,
+    TouchableOpacity,
+    ScrollView,
+    Linking,
+    Alert,
+    ActivityIndicator,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter, useLocalSearchParams } from 'expo-router';
+import Ionicons from '@expo/vector-icons/build/Ionicons';
 
 const API_URL = process.env.EXPO_PUBLIC_API_URL;
 
@@ -51,7 +52,7 @@ export default function StripePaymentScreen() {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({
-                    booking_id: `${hotelCode}-${Date.now()}`, 
+                    booking_id: `${hotelCode}-${Date.now()}`,
                     amount: paymentAmount,
                     currency: displayCurrency.toLowerCase(),
                     hotel_name: hotelName,
@@ -91,18 +92,23 @@ export default function StripePaymentScreen() {
     return (
         <View style={{ flex: 1 }}>
 
-            <View className="bg-[#0B2E5C] pt-14 pb-4 px-4 flex-row items-center">
-                <TouchableOpacity onPress={() => router.back()} className="w-16 z-10">
-                    <Text className="font-gothic text-white text-base">Back</Text>
-                </TouchableOpacity>
+<View className="bg-[#0B2E5C] pt-14 pb-4 px-4 flex-row items-center">
+    {/* Title nằm dưới, không nhận touch */}
+    <View
+        pointerEvents="none"
+        style={{ position: 'absolute', left: 0, right: 0, bottom: 16, alignItems: 'center' }}
+    >
+        <Text className="font-gothic-bold text-white text-[18px]">Payment</Text>
+    </View>
 
-                <Text
-                    pointerEvents="none"
-                    className="font-gothic-bold text-white flex-1 text-center -ml-16 text-[18px]"
-                >
-                    Payment
-                </Text>
-            </View>
+    <TouchableOpacity
+        onPress={() => router.back()}
+        hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
+        style={{ flexDirection: 'row', alignItems: 'center', paddingHorizontal: 8 }}
+    >
+        <Ionicons name="arrow-back" size={20} color="#fff" />
+    </TouchableOpacity>
+</View>
 
             <SafeAreaView style={{ flex: 1 }} edges={['bottom']}>
                 <ScrollView contentContainerStyle={{ padding: 20 }}>

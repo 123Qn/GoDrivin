@@ -14,6 +14,7 @@ import { useAuth } from '../../context/AuthContext';
 import { GoogleSignin } from '@react-native-google-signin/google-signin';
 import { AUTH_LOGOUT_URL } from '@/lib/apiconfig';
 import DetailCard from '@/components/DetailCard';
+import BookingReceived from '@/components/BookingReceived';
 export default function ProfileScreen() {
   const { logout, isGuest, userToken, userInfo } = useAuth();
   const router = useRouter();
@@ -41,6 +42,8 @@ export default function ProfileScreen() {
       }
     }
     logout();
+    if (router.canDismiss()) router.dismissAll();
+    router.replace('/login');
     setIsLoggingOut(false);
   };
   const handleDeleteAccount = () => {
@@ -60,7 +63,7 @@ export default function ProfileScreen() {
     );
   };
   const handleGoToLogin = () => {
-    router.push('/login');
+    router.push({ pathname: '/login', params: { redirect: '/(tabs)/profile' } });
   };
   const displayName = userInfo?.name || (isGuest ? 'Guest' : 'User');
   const displayEmail = userInfo?.email || (isGuest ? 'Browsing as guest' : '');
@@ -146,6 +149,8 @@ export default function ProfileScreen() {
             </View>
             {/* First name / Last name / Email / Phone / Address + Save */}
             <DetailCard />
+            {/* Bookings paid on this device (booking reference, hotel, dates, total) */}
+            <BookingReceived />
           </>
         )}
       </ScrollView>

@@ -1,7 +1,8 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Alert, ScrollView, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { Stack, router, useLocalSearchParams } from 'expo-router';
 import { useAuth } from '../context/AuthContext';
+import { loadGuestProfile } from '@/lib/guestProfile';
 export default function HotelBookingPlaceholder() {
   const { hotelCode, hotelName, checkIn, checkOut, price, currency, roomName, address } = useLocalSearchParams<{
     hotelCode: string;
@@ -19,9 +20,29 @@ export default function HotelBookingPlaceholder() {
   const nameParts = userInfo?.name?.trim().split(/\s+/) ?? [];
   const [firstName, setFirstName] = useState(nameParts[0] ?? '');
   const [lastName, setLastName] = useState(nameParts.slice(1).join(' '));
-  const [userAddress, setUserAddress] = useState('123 Main Street, Sydney NSW 2000');
+  const [userAddress, setUserAddress] = useState('');
   const [email, setEmail] = useState(userInfo?.email ?? '');
-  const [phone, setPhone] = useState('+61 412 345 678');
+  const [phone, setPhone] = useState('');
+
+  // Fill the form with the details saved on the Profile page (DetailCard).
+  // Only non-empty saved values replace what is already in the form.
+  useEffect(() => {
+    if (!userInfo?.email) return;
+    let active = true;
+    loadGuestProfile(userInfo.email)
+      .then((saved) => {
+        if (!active || !saved) return;
+        if (saved.firstName) setFirstName(saved.firstName);
+        if (saved.lastName) setLastName(saved.lastName);
+        if (saved.email) setEmail(saved.email);
+        if (saved.phone) setPhone(saved.phone);
+        if (saved.address) setUserAddress(saved.address);
+      })
+      .catch((error) => console.log('Could not load saved profile:', error));
+    return () => {
+      active = false;
+    };
+  }, [userInfo?.email]);
 
   function submitPlaceholder() {
     if (!firstName.trim() || !lastName.trim() || !email.trim()) {
@@ -88,7 +109,7 @@ export default function HotelBookingPlaceholder() {
       <TextInput value={lastName} onChangeText={setLastName} autoCapitalize="words" style={inputStyle} />
 
       <Text style={labelStyle}>Address</Text>
-      <TextInput value={userAddress} onChangeText={setUserAddress} autoCapitalize="words" style={inputStyle} />     
+      <TextInput value={userAddress} onChangeText={setUserAddress} autoCapitalize="words" placeholder="123 Main Street, Sydney NSW 2000" style={inputStyle} />     
 
       <Text style={labelStyle}>Email</Text>
       <TextInput value={email} onChangeText={setEmail} keyboardType="email-address" autoCapitalize="none" style={inputStyle} />

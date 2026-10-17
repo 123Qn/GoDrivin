@@ -1,18 +1,63 @@
-import { View, Text, TouchableOpacity, ImageBackground, ActivityIndicator } from 'react-native';
+import { useEffect, useState } from 'react';
+import { View, Text, TouchableOpacity, ImageBackground, ActivityIndicator, FlatList, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useFonts } from 'expo-font';
 import { router } from 'expo-router';
+import HighlightCard from '@/components/HighlightCard';
+import { fetchRoadTrips, slugifyRegionName, type RoadTrip } from '@/services/adventureStages';
 
+const ADVENTURE_DETAIL_PATH = '/adventureDetail'; // route of the AdventureDetail screen
+const STAGE_ID_SA = 4;
+const STAGE_ID_NSW = 5;
+const MAX_HIGHLIGHTS = 5;
+
+type Poi = RoadTrip['pointsOfInterest'][number];
+
+function distanceKm(a: Poi, b: Poi) {
+  const rad = (d: number) => (Number(d) * Math.PI) / 180;
+  const h =
+    Math.sin(rad(b.latitude - a.latitude) / 2) ** 2 +
+    Math.cos(rad(a.latitude)) * Math.cos(rad(b.latitude)) * Math.sin(rad(b.longitude - a.longitude) / 2) ** 2;
+  return 2 * 6371 * Math.asin(Math.sqrt(h));
+}
+
+const tripKm = (t: RoadTrip) =>
+  t.pointsOfInterest.slice(1).reduce((sum, p, i) => sum + distanceKm(t.pointsOfInterest[i], p), 0);
+
+function shortDescription(t: RoadTrip) {
+  const text = (t as any).description || t.pointsOfInterest[0]?.description || '';
+  return text || `A self-drive journey through ${t.region}.`;
+}
+
+function stageFor(t: RoadTrip) {
+  const lng = Number(t.pointsOfInterest[0]?.longitude);
+  return lng < 141 ? STAGE_ID_SA : STAGE_ID_NSW;
+}
 export default function HomeScreen() {
   const [fontsLoaded] = useFonts({
     'CenturyGothic': require('@/assets/fonts/centurygothic.ttf'),
     'CenturyGothic-Bold': require('@/assets/fonts/centurygothic_bold.ttf'),
   });
   const insets = useSafeAreaInsets();
+  const { width: screenWidth } = useWindowDimensions();
+  const [trips, setTrips] = useState<RoadTrip[] | null>(null);
+  const [error, setError] = useState('');
+  const [listHeight, setListHeight] = useState(0);
 
-  const handleStartAdventure = () => {
-    router.navigate('/(tabs)/adventure');
-  };
+  // Highlights = trips with the most stops first.
+  useEffect(() => {
+    fetchRoadTrips()
+      .then((all) => {
+        const sorted = [...all].sort((a, b) => b.pointsOfInterest.length - a.pointsOfInterest.length);
+        sorted.length ? setTrips(sorted.slice(0, MAX_HIGHLIGHTS)) : setError('No road trips found');
+      })
+      .catch((e) => setError(e instanceof Error ? e.message : String(e)));
+  }, []);
+  const openTrip = (t: RoadTrip) =>
+    router.push({
+      pathname: ADVENTURE_DETAIL_PATH as any,
+      params: { stageId: String(stageFor(t)), regionId: slugifyRegionName(t.region), label: t.region },
+    });
 
   if (!fontsLoaded) {
     return (
@@ -21,9 +66,9 @@ export default function HomeScreen() {
       </View>
     );
   }
-
+  const cardWidth = screenWidth * 0.75;
   return (
-    <View className="flex-1">
+    <View className="flex-1 bg-[#F6F7F9]">
       <ImageBackground
         source={require('@/assets/images/hero.png')}
         style={{ height: 220 + insets.top }}
@@ -31,18 +76,13 @@ export default function HomeScreen() {
         resizeMode="cover"
       >
         <View className="absolute inset-0 bg-black/25" />
-
         <View className="items-center px-6" style={{ paddingTop: insets.top }}>
-          <Text
-            className="text-white text-[22px] text-center mb-4"
-            style={{ lineHeight: 30 }}
-          >
+          <Text className="text-white text-[22px] text-center mb-4" style={{ lineHeight: 30 }}>
             Inspirational Self-Drive Journeys
           </Text>
-
           <TouchableOpacity
             className="bg-[#F4B400] py-3 px-6 rounded-[20px]"
-            onPress={handleStartAdventure}
+            onPress={() => router.navigate('/(tabs)/adventure')}
           >
             <Text className="font-gothic-bold text-[#222] text-[13px] tracking-[0.5px]">
               START YOUR ROAD TRIP ADVENTURE
@@ -51,14 +91,45 @@ export default function HomeScreen() {
         </View>
       </ImageBackground>
 
-      <View className="flex-1 justify-center items-center">
-        <Text className="font-gothic text-lg">
-          This is the MAIN content of the Home Screen
-        </Text>
+      <View className="flex-1 pt-5 pb-4">
+        <Text className="font-gothic-bold text-[20px] text-[#12365D] mb-3 px-5">Highlighted Drives</Text>
 
+        {trips ? (
+          <View className="flex-1" onLayout={(e) => setListHeight(e.nativeEvent.layout.height)}>
+            {listHeight > 0 && (
+              <FlatList
+                horizontal
+                data={trips}
+                keyExtractor={(t) => t.name}
+                showsHorizontalScrollIndicator={false}
+                snapToInterval={cardWidth + 12}
+                decelerationRate="fast"
+                contentContainerStyle={{ paddingHorizontal: 20 }}
+                ItemSeparatorComponent={() => <View style={{ width: 12 }} />}
+                renderItem={({ item: t }) => (
+                  <HighlightCard
+                    width={cardWidth}
+                    height={listHeight - 12}
+                    onPress={() => openTrip(t)}
+                    item={{
+                      title: t.name,
+                      region: t.region,
+                      description: shortDescription(t),
+                      image: require('@/assets/images/hero.png'),
+                      stopCount: t.pointsOfInterest.length,
+                      distanceKm: tripKm(t),
+                    }}
+                  />
+                )}
+              />
+            )}
+          </View>
+        ) : error ? (
+          <Text className="font-gothic text-[14px] text-gray-500 px-5">Couldn't load highlights ({error})</Text>
+        ) : (
+          <ActivityIndicator className="py-10" color="#13456D" />
+        )}
       </View>
-
-
     </View>
   );
 }
