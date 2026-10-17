@@ -12,6 +12,7 @@ import {
 import { Stack, router, useLocalSearchParams } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import ImageView from 'react-native-image-viewing';
 import { useAuth } from '../context/AuthContext';
 import { loadReceivedBookings } from '@/lib/bookingStorage';
 import {
@@ -91,6 +92,8 @@ export default function HotelDetailScreen() {
   const [photoIndex, setPhotoIndex] = useState(0); // ADDED: which photo is showing
   const { width: screenWidth } = useWindowDimensions(); // ADDED: one photo = full screen width
   const { userInfo } = useAuth(); // used to find this user's saved bookings
+  const [viewerVisible, setViewerVisible] = useState(false); // Added for image viewer
+  const [viewerImageIndex, setViewerImageIndex] = useState(0);  // Added for image viewer
 
 
   useEffect(() => {
@@ -270,6 +273,11 @@ export default function HotelDetailScreen() {
       },
     });
   }
+
+  const viewerImages = photos.map((url) => ({
+    uri: url,
+  }));
+
   return (
     <View style={{ flex: 1, backgroundColor: '#fff' }}>
       <Stack.Screen options={header} />
@@ -286,21 +294,29 @@ export default function HotelDetailScreen() {
                   setPhotoIndex(Math.round(e.nativeEvent.contentOffset.x / screenWidth))
                 }
               >
-                {/* Edited to deal with errors */}
+
                 {photos.map((url, index) => (
-                  <Image
+                  <TouchableOpacity
                     key={`${index}-${url}`}
-                    source={{ uri: url }}
-                    style={{ width: screenWidth, height: 240 }}
-                    resizeMode="cover"
-                    onError={(event) => {
-                      console.log(
-                        `Failed to load image ${index + 1} for ${hotel.name}:`,
-                        url,
-                        event.nativeEvent.error
-                      );
+                    activeOpacity={0.9}
+                    onPress={() => {
+                      setViewerImageIndex(index);
+                      setViewerVisible(true);
                     }}
-                  />
+                  >
+                    <Image
+                      source={{ uri: url }}
+                      style={{ width: screenWidth, height: 240 }}
+                      resizeMode="cover"
+                      onError={(event) => {
+                        console.error(
+                          `Failed to load image ${index + 1} for ${hotel.name}:`,
+                          url,
+                          event.nativeEvent.error
+                        );
+                      }}
+                    />
+                  </TouchableOpacity>
                 ))}
 
               </ScrollView>
@@ -482,6 +498,61 @@ export default function HotelDetailScreen() {
           </View>
         </ScrollView>
       </SafeAreaView>
+
+      <ImageView
+        images={viewerImages}
+        imageIndex={viewerImageIndex}
+        visible={viewerVisible}
+        onRequestClose={() => setViewerVisible(false)}
+
+        HeaderComponent={({ imageIndex }) => (
+          <SafeAreaView edges={['top']}>
+            <View
+              style={{
+                flexDirection: 'row',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                paddingHorizontal: 16,
+                paddingVertical: 10,
+                backgroundColor: 'rgba(0,0,0,0.5)',
+              }}
+            >
+              {/* Empty space to centre the counter */}
+              <View style={{ width: 40 }} />
+
+              {/* Image counter */}
+              <Text
+                style={{
+                  color: '#fff',
+                  fontSize: 16,
+                  fontWeight: '700',
+                }}
+              >
+                {imageIndex + 1} / {viewerImages.length}
+              </Text>
+
+              {/* Close button */}
+              <TouchableOpacity
+                onPress={() => setViewerVisible(false)}
+                accessibilityRole="button"
+                accessibilityLabel="Close image viewer"
+                style={{
+                  width: 40,
+                  height: 40,
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                }}
+              >
+                <Ionicons
+                  name="close"
+                  size={28}
+                  color="#fff"
+                />
+              </TouchableOpacity>
+            </View>
+          </SafeAreaView>
+        )}
+      />
 
     </View>
   );

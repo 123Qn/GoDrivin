@@ -91,8 +91,8 @@ export default function HomeScreen() {
         </View>
       </ImageBackground>
 
-      <View className="flex-1 pt-5 pb-4">
-        <Text className="font-gothic-bold text-[20px] text-[#12365D] mb-3 px-5">Highlighted Drives</Text>
+      <View className="flex-1 pt-5 pb-4 items-center">
+        <Text className="font-gothic-bold text-[20px] text-[#12365D] mb-6 px-5">Highlighted Drives</Text>
 
         {trips ? (
           <View className="flex-1" onLayout={(e) => setListHeight(e.nativeEvent.layout.height)}>

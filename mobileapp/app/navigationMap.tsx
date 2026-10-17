@@ -27,11 +27,20 @@ type TripPoint = {
   longitude: number;
 };
 
-const simulationEnabled = process.env.EXPO_PUBLIC_NAVIGATION_SIMULATION === 'true';
+
+type GpsMode = 'simulated' | 'real';
+const DEFAULT_GPS_MODE: GpsMode =
+  process.env.EXPO_PUBLIC_NAVIGATION_SIMULATION === 'true'
+    ? 'simulated'
+    : 'real';
 
 function markerId(code: string) {
   return `hotel-${code}`;
 }
+
+// The starting point for the simulated GPS location (West Katoomba)
+const START_LAT = -33.7031;
+const START_LONG = 150.2908;
 
 const MAX_MARKER_PRICE = 99999;
 
@@ -79,7 +88,9 @@ export default function NavigationMap() {
   const [hotels, setHotels] = useState<HotelMapItem[]>([]);
   const [simulationStarted, setSimulationStarted] = useState(false);
   const [simulationPaused, setSimulationPaused] = useState(false);
+  const [gpsMode, setGpsMode] = useState<GpsMode>(DEFAULT_GPS_MODE);
 
+  const gpsModeRef = useRef<GpsMode>(DEFAULT_GPS_MODE);
   const hasStartedNavigation = useRef(false);
   const currentWaypointIndex = useRef(0);
   const pausedForHotel = useRef(false);
@@ -240,10 +251,10 @@ export default function NavigationMap() {
       await navigationController.startUpdatingLocation();
       if (!active) return;
 
-      if (simulationEnabled && selectedPoints.length > 0) {
+      if (gpsModeRef.current === 'simulated' && selectedPoints.length > 0) {
         navigationController.simulator.simulateLocation({
-          lat: -33.7031,
-          lng: 150.2907,
+          lat: START_LAT,
+          lng: START_LONG,
         });
       }
 
@@ -273,7 +284,7 @@ export default function NavigationMap() {
       }
 
       await navigationController.startGuidance();
-      if (simulationEnabled && simulationStarted) {
+      if (gpsMode === 'simulated' && simulationStarted) {
         navigationController.simulator.simulateLocationsAlongExistingRoute({ speedMultiplier: 5 });
       }
     });
@@ -384,7 +395,7 @@ export default function NavigationMap() {
       pausedForHotel.current = true;
       try {
         await navigationController.stopGuidance();
-        if (simulationEnabled && simulationStarted && !simulationPaused) {
+        if (gpsMode === 'simulated' && simulationStarted && !simulationPaused) {
           navigationController.simulator.pauseLocationSimulation();
           setSimulationPaused(true);
         }
@@ -419,12 +430,48 @@ export default function NavigationMap() {
       navigationController.startGuidance().catch((error) =>
         console.error('Could not resume guidance:', error),
       );
-      if (simulationEnabled && simulationStarted) {
+      if (gpsMode === 'simulated' && simulationStarted) {
         navigationController.simulator.resumeLocationSimulation();
         setSimulationPaused(false);
       }
     }, [navigationController, simulationStarted]),
   );
+
+  const toggleGpsMode = useCallback(() => {
+    if (!isNavigationInitialized) return;
+
+    const nextMode: GpsMode =
+      gpsModeRef.current === 'simulated'
+        ? 'real'
+        : 'simulated';
+
+    try {
+      // Stop any current simulated location.
+      navigationController.simulator.stopLocationSimulation();
+
+      if (nextMode === 'simulated') {
+        // Switch back to the hard-coded starting location.
+        navigationController.simulator.simulateLocation({
+          lat: START_LAT,
+          lng: START_LONG,
+        });
+      }
+
+      // Update the selected GPS mode.
+      gpsModeRef.current = nextMode;
+      setGpsMode(nextMode);
+
+      // Reset the movement simulation controls.
+      setSimulationStarted(false);
+      setSimulationPaused(false);
+
+      console.log('GPS mode changed to:', nextMode);
+
+    } catch (error) {
+      console.error('Could not switch GPS mode:', error);
+    }
+  }, [isNavigationInitialized, navigationController]);
+
 
   const startSimulation = () => {
     navigationController.simulator.simulateLocationsAlongExistingRoute({ speedMultiplier: 5 });
@@ -444,7 +491,7 @@ export default function NavigationMap() {
 
   const resetSimulationLocation = () => {
     navigationController.simulator.stopLocationSimulation();
-    navigationController.simulator.simulateLocation({ lat: -33.7031, lng: 150.2907 });
+    navigationController.simulator.simulateLocation({ lat: START_LAT, lng: START_LONG });
     setSimulationStarted(false);
     setSimulationPaused(false);
   };
@@ -476,6 +523,34 @@ export default function NavigationMap() {
       <Text style={{ color: '#64748b', textAlign: 'center', fontSize: 12 }}>
         {hotels.length} hotels loaded from database
       </Text>
+
+      <View style={{
+        flexDirection: 'row',
+        justifyContent: 'center',
+        alignItems: 'center',
+        padding: 8,
+      }}>
+        <Text style={{ color: '#12365D', marginRight: 12 }}>
+          GPS: {gpsMode === 'simulated' ? 'Simulated' : 'Device'}
+        </Text>
+
+        <TouchableOpacity
+          disabled={!isNavigationInitialized}
+          onPress={toggleGpsMode}
+          style={{
+            padding: 11,
+            backgroundColor: '#FFBD00',
+            borderRadius: 8,
+          }}
+        >
+          <Text style={{ color: '#12365D', fontWeight: 'bold' }}>
+            Switch to {gpsMode === 'simulated'
+              ? 'Real GPS'
+              : 'Simulated GPS'}
+          </Text>
+        </TouchableOpacity>
+      </View>
+
 
       <View style={{ flexDirection: 'row', justifyContent: 'space-around', padding: 10 }}>
         <TouchableOpacity
