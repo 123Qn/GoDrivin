@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import {
   ActivityIndicator,
   Image,
+  Alert,
   ScrollView,
   Text,
   TouchableOpacity,
@@ -11,7 +12,8 @@ import {
 import { Stack, router, useLocalSearchParams } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { SafeAreaView } from 'react-native-safe-area-context';
-
+import { useAuth } from '../context/AuthContext';
+import { loadReceivedBookings } from '@/lib/bookingStorage';
 import {
   getDatabaseHotelDetail,
   type HotelDetail
@@ -88,6 +90,7 @@ export default function HotelDetailScreen() {
   const [error, setError] = useState<string | null>(null);
   const [photoIndex, setPhotoIndex] = useState(0); // ADDED: which photo is showing
   const { width: screenWidth } = useWindowDimensions(); // ADDED: one photo = full screen width
+  const { userInfo } = useAuth(); // used to find this user's saved bookings
 
 
   useEffect(() => {
@@ -239,6 +242,34 @@ export default function HotelDetailScreen() {
       )
     )
   ];
+
+    async function handleContinue() {
+    // Stop the user booking the same hotel for the same dates twice
+    const bookings = await loadReceivedBookings(userInfo?.email);
+    const alreadyBooked = bookings.some(
+      (b) => b.hotelName === hotel!.name && b.checkIn === formatDate(today)
+    );
+
+    if (alreadyBooked) {
+      Alert.alert('Already booked', 'You already have a booking at this hotel for these dates.');
+      return;
+    }
+
+    router.push({
+      pathname: '/hotelBooking',
+      params: {
+        hotelCode: hotel!.code,
+        hotelName: hotel!.name,
+        rateKey: hotel!.rateKey ?? '',
+        checkIn: formatDate(today),
+        checkOut: formatDate(tomorrow),
+        price: hotel!.price == null ? '' : String(hotel!.price),
+        currency: hotel!.currency ?? '',
+        roomName: roomLabel,
+        address: fullAddress,
+      },
+    });
+  }
   return (
     <View style={{ flex: 1, backgroundColor: '#fff' }}>
       <Stack.Screen options={header} />
@@ -443,24 +474,7 @@ export default function HotelDetailScreen() {
 
 
             <TouchableOpacity
-              onPress={() =>
-                router.push({
-                  pathname: '/hotelBooking',
-                  params: {
-                    hotelCode: hotel.code,
-                    hotelName: hotel.name,
-                    rateKey: hotel.rateKey ?? '',
-                    //checkIn: hotel.checkIn ?? '',
-                    //checkOut: hotel.checkOut ?? '',
-                    checkIn: formatDate(today),
-                    checkOut: formatDate(tomorrow),
-                    price: hotel.price == null ? '' : String(hotel.price),
-                    currency: hotel.currency ?? '',
-                    roomName: roomLabel,
-                    address: fullAddress,
-                  },
-                })
-              }
+              onPress={handleContinue}
               style={{ marginTop: 26, backgroundColor: '#0B2E5C', borderRadius: 12, paddingVertical: 16, alignItems: 'center' }}
             >
               <Text style={{ color: '#fff', fontWeight: '800', fontSize: 16 }}>Continue to booking</Text>
