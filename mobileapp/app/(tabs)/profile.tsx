@@ -13,8 +13,8 @@ import { useRouter } from 'expo-router';
 import { useAuth } from '../../context/AuthContext';
 import { GoogleSignin } from '@react-native-google-signin/google-signin';
 import { AUTH_LOGOUT_URL } from '@/lib/apiconfig';
+import { Ionicons } from '@expo/vector-icons';
 import DetailCard from '@/components/DetailCard';
-import BookingReceived from '@/components/BookingReceived';
 export default function ProfileScreen() {
   const { logout, isGuest, userToken, userInfo } = useAuth();
   const router = useRouter();
@@ -140,6 +140,7 @@ export default function ProfileScreen() {
                   This can not be reverse this account will terminate after click button
                 </Text>
               </View>
+              
               <TouchableOpacity
                 className="bg-[#F4B400] py-2.5 px-6 rounded-3xl"
                 onPress={handleDeleteAccount}
@@ -147,10 +148,18 @@ export default function ProfileScreen() {
                 <Text className="font-gothic-bold text-gray-900 text-sm">Delete</Text>
               </TouchableOpacity>
             </View>
+            <TouchableOpacity
+              className="bg-white rounded-2xl mt-4 p-4 flex-row items-center shadow-sm"
+              onPress={() => router.push('/myBookings')}
+            >
+              <Ionicons name="receipt-outline" size={22} color="#0B2E5C" />
+              <Text className="flex-1 ml-3 font-gothic-bold text-sm text-gray-900">My bookings</Text>
+              <Ionicons name="chevron-forward" size={20} color="#9ca3af" />
+            </TouchableOpacity>
             {/* First name / Last name / Email / Phone / Address + Save */}
             <DetailCard />
-            {/* Bookings paid on this device (booking reference, hotel, dates, total) */}
-            <BookingReceived />
+            {/* Opens the booking receipts page */}
+            
           </>
         )}
       </ScrollView>
