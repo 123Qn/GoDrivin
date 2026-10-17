@@ -131,7 +131,7 @@ type DatabaseHotelDetail = {
   description?: string | null;
   address?: string | null;
   category_name?: string | null;
-
+  room_name?: string | null;
   images?: DatabaseHotelImage[];
 };
 
@@ -204,11 +204,10 @@ export async function getDatabaseHotelDetail(
 
     // No live booking availability is being requested
     rateKey: null,
-    roomName: null,
+    roomName: data.room_name ?? '',
     rateType: null,
     checkIn: null,
     checkOut: null,
-
     source: 'local',
   };
 }

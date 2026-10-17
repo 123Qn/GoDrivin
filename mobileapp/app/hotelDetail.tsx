@@ -191,7 +191,7 @@ export default function HotelDetailScreen() {
       ? 'Unable to get price.'
       : `${hotel.currency ?? ''} $${hotel.price.toFixed(2)}`;
 
-  
+  const roomLabel = hotel.roomName || 'Standard King';
   // Get today's date
   const today = new Date();
 
@@ -375,7 +375,7 @@ export default function HotelDetailScreen() {
                       marginTop: 6,
                     }}
                   >
-                    Standard King, 2 Adults
+                    {roomLabel}, 2 Adults
                   </Text>
 
                   <Text
@@ -449,7 +449,7 @@ export default function HotelDetailScreen() {
                     checkOut: formatDate(tomorrow),
                     price: hotel.price == null ? '' : String(hotel.price),
                     currency: hotel.currency ?? '',
-                    roomName: hotel.roomName ?? '',
+                    roomName: roomLabel,
                     address: hotel.address
                       ? formatHotelAddress(hotel.address)
                       : '', 
