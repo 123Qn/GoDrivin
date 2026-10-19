@@ -281,7 +281,7 @@ export default function NavigationMap() {
       currentWaypointIndex.current += 1;
       const next = await navigationController.continueToNextDestination();
       console.log('Continue to next destination:', next);
-      if (next.routeStatus !== RouteStatus.OK) {
+      if (!next?.waypoint || (next.routeStatus && next.routeStatus !== RouteStatus.OK)) {
         console.error('Could not continue multi-stop route:', next.routeStatus);
         return;
       }
