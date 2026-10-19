@@ -86,7 +86,7 @@ function patchNavigationSdkPricePins(projectRoot = process.cwd()) {
             : 1.0f;
 
     // Screen-size target in dp. Bitmap is rendered in physical pixels for sharp text.
-    final float widthDp = 104.0f;
+    final float widthDp = 140.0f;
     final float bubbleHeightDp = 58.0f;
     final float pointerHeightDp = 11.0f;
     final float totalHeightDp = bubbleHeightDp + pointerHeightDp;
@@ -131,13 +131,21 @@ function patchNavigationSdkPricePins(projectRoot = process.cwd()) {
         hotelCentreY - (hotelMetrics.ascent + hotelMetrics.descent) / 2.0f;
     canvas.drawText("HOTEL", centreX, hotelBaseline, text);
 
-    // Database price row.
-    String priceText =
-        priceValue == null || priceValue.isEmpty() || "NA".equalsIgnoreCase(priceValue)
-            ? "N/A"
-            : "$" + priceValue;
+    // Hotelbeds availability prices can be AUD, EUR, GBP, USD etc.
+    // Never label an arbitrary Hotelbeds currency as dollars.
+    String priceText = "N/A";
+    if (priceValue != null && !priceValue.isEmpty() && !"NA".equalsIgnoreCase(priceValue)) {
+      int separator = priceValue.indexOf(':');
+      if (separator > 0) {
+        String currency = priceValue.substring(0, separator).replaceAll("[^A-Z]", "");
+        String amount = priceValue.substring(separator + 1).replaceAll("[^0-9]", "");
+        if (!amount.isEmpty()) priceText = currency + " " + amount;
+      } else {
+        priceText = "$" + priceValue; // Legacy image paths, preserved for compatibility.
+      }
+    }
 
-    text.setTextSize(19.0f * density);
+    text.setTextSize(16.0f * density);
     Paint.FontMetrics priceMetrics = text.getFontMetrics();
     float priceCentreY = 42.0f * density;
     float priceBaseline =
