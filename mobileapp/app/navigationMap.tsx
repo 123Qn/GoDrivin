@@ -45,20 +45,10 @@ function markerId(code: string) {
 const MAX_MARKER_PRICE = 99999;
 
 /**
- * Android marker images are generated natively from this special imgPath value.
- *
- * The number is supplied by the Django/PostgreSQL hotel response (`hotel.price`).
- * No Hotelbeds request is made here.
- *
- * Example:
- *   hotel.price = 206
- *   -> "godrivin-hotel-price://206"
- *   -> native Android draws:
- *
- *      ┌──────────────┐
- *      │    HOTEL     │
- *      │     $206     │
- *      └──────▼───────┘
+ * Native Android draws a GoDrivin yellow pin with a NAVY HOUSE icon and
+ * the genuine Hotelbeds price (or N/A when no rate has been confirmed).
+ * Both the overview and turn-by-turn screen pass this same image identifier.
+ * No extra Hotelbeds request is made merely to render the marker.
  */
 function hotelPriceMarkerImage(price: number | null, currency: string | null): string | undefined {
   if (Platform.OS !== 'android') return undefined;
@@ -385,7 +375,7 @@ export default function NavigationMap() {
             snippet: `${priceText} · tap to view`,
           });
         } catch (error) {
-          console.warn(`Custom price marker unavailable for ${hotel.code}; using default`, error);
+          console.warn(`House + price hotel marker unavailable for ${hotel.code}; using default`, error);
           await controller.addMarker({ id,
             position: { lat: hotel.latitude, lng: hotel.longitude },
             title: hotel.name, snippet: `${priceText} · tap to view`,
