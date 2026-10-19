@@ -160,7 +160,8 @@ export default function Map() {
               : {}),
             anchor: { u: 0.5, v: 1 },
           });
-        } catch {
+        } catch (error) {
+          console.warn(`House + price hotel marker unavailable for ${hotel.code}; using default`, error);
           await controller.addMarker({ id,
             position: { lat: hotel.latitude, lng: hotel.longitude },
             title: hotel.name, snippet: price });
