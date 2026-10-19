@@ -1,7 +1,6 @@
 from django.shortcuts import render
 from .models import Product, ProductPriceOption, ProductBookingField, ProductImage, ProductLocationAddress, Booking, User
 from .models import ParticipatingVenue, RoadTrip
-from .hotel_repository import nearby_hotels, hotel_detail
 
 
 # Create your views here.
@@ -332,41 +331,45 @@ def venues(request):
     return JsonResponse(data, safe=False)
 
 
-def hotels_nearby(request):
-    """Return nearby hotels from PostgreSQL only.
+from django.views.decorators.http import require_http_methods
+from django.views.decorators.csrf import csrf_exempt
+from .tour_hotels import parse_points, hotels_for_tour, hotel_content_detail
+import json
 
-    The stored `ParticipatingVenue.specialPrice` value is the current price exposed
-    to the mobile app. No Hotelbeds HTTP request is made when navigation opens.
-    """
+@csrf_exempt  # Native mobile JSON endpoint; add app-user auth + API throttling for production.
+@require_http_methods(["POST"])
+def hotels_for_selected_tour(request):
+    """Get Hotelbeds catalogue hotels along selected POIs; live prices only when confirmed."""
     try:
-        latitude = float(request.GET.get("latitude"))
-        longitude = float(request.GET.get("longitude"))
-        radius_km = float(request.GET.get("radius", 15))
-    except (TypeError, ValueError):
-        return JsonResponse({"error": "valid latitude and longitude are required"}, status=400)
+        data = json.loads(request.body)
+        points = parse_points(data.get('points'))
+        result = hotels_for_tour(points, data.get('checkIn'), data.get('checkOut'), int(data.get('adults', 2)))
+        return JsonResponse(result)
+    except (ValueError, TypeError, json.JSONDecodeError) as exc:
+        return JsonResponse({'error': str(exc)}, status=400)
 
-    hotels = nearby_hotels(
-        latitude=latitude,
-        longitude=longitude,
-        radius_km=radius_km,
-        check_in=request.GET.get("checkIn"),
-        check_out=request.GET.get("checkOut"),
-        adults=int(request.GET.get("adults", 2)),
-    )
+@require_http_methods(["GET"])
+def hotels_nearby(request):
+    """Backwards compatible location endpoint, sourced from the Hotelbeds content cache."""
+    from .tour_hotels import distance_to_tour_km, coordinate
+    try:
+        lat, lng = coordinate(request.GET.get('latitude'), request.GET.get('longitude'))
+        radius = int(request.GET.get('radius', '5'))
+        if radius not in (1, 5, 10, 25):
+            raise ValueError('Radius must be 1, 5, 10 or 25 km')
+        result = hotels_for_tour([(lat, lng)], request.GET.get('checkIn'),
+                                 request.GET.get('checkOut'), int(request.GET.get('adults', 2)))
+    except (TypeError, ValueError) as exc:
+        return JsonResponse({'error': str(exc)}, status=400)
+    hotels = [h for h in result['hotels'] if haversine(lat, lng, h['latitude'], h['longitude']) <= radius]
     return JsonResponse(hotels, safe=False)
 
-
+@require_http_methods(["GET"])
 def hotel_detail_view(request, hotel_code):
     try:
-        hotel = hotel_detail(
-            code=hotel_code,
-            check_in=request.GET.get("checkIn"),
-            check_out=request.GET.get("checkOut"),
-            adults=int(request.GET.get("adults", 2)),
-        )
-        return JsonResponse(hotel)
+        return JsonResponse(hotel_content_detail(hotel_code))
     except LookupError as exc:
-        return JsonResponse({"error": str(exc)}, status=404)
+        return JsonResponse({'error': str(exc)}, status=404)
 
 
 # return all the venues in the ParticipatingVenue table as JSON
