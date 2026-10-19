@@ -2,7 +2,6 @@ import { useEffect, useState } from 'react';
 import {
   ActivityIndicator,
   Image,
-  Alert,
   ScrollView,
   Text,
   TouchableOpacity,
@@ -13,10 +12,9 @@ import { Stack, router, useLocalSearchParams } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import ImageView from 'react-native-image-viewing';
-import { useAuth } from '../context/AuthContext';
-import { loadReceivedBookings } from '@/lib/bookingStorage';
+
 import {
-  getDatabaseHotelDetail,
+  getHotelDetail,
   type HotelDetail
 } from '@/services/hotelApi';
 
@@ -77,13 +75,16 @@ function formatHotelAddress(address: string): string {
 
 
 export default function HotelDetailScreen() {
-  const { hotelCode, checkIn, checkOut, hotelName, markerPrice } = useLocalSearchParams<{
+  const { hotelCode, checkIn, checkOut, hotelName, markerPrice, markerCurrency, rateKey, roomName } = useLocalSearchParams<{
     hotelCode: string;
     checkIn?: string;
     checkOut?: string;
     hotelName?: string;
     //hotelStars?: string;
     markerPrice?: string;
+    markerCurrency?: string;
+    rateKey?: string;
+    roomName?: string;
   }>();
 
   const [hotel, setHotel] = useState<HotelDetail | null>(null);
@@ -91,7 +92,6 @@ export default function HotelDetailScreen() {
   const [error, setError] = useState<string | null>(null);
   const [photoIndex, setPhotoIndex] = useState(0); // ADDED: which photo is showing
   const { width: screenWidth } = useWindowDimensions(); // ADDED: one photo = full screen width
-  const { userInfo } = useAuth(); // used to find this user's saved bookings
   const [viewerVisible, setViewerVisible] = useState(false); // Added for image viewer
   const [viewerImageIndex, setViewerImageIndex] = useState(0);  // Added for image viewer
 
@@ -109,7 +109,7 @@ export default function HotelDetailScreen() {
       return;
     }
 
-    getDatabaseHotelDetail(hotelCode)
+    getHotelDetail(hotelCode)
       .then((data) => {
         if (active) {
           const parsedPrice =
@@ -127,7 +127,11 @@ export default function HotelDetailScreen() {
 
             // Use the same price as the clicked marker
             price: validMarkerPrice ? parsedPrice : data.price,
-            currency: validMarkerPrice ? 'AUD' : data.currency,
+            currency: validMarkerPrice ? (markerCurrency || 'AUD') : data.currency,
+            rateKey: rateKey || null,
+            roomName: roomName || null,
+            checkIn: checkIn || data.checkIn,
+            checkOut: checkOut || data.checkOut,
           });
         }
       })
@@ -149,7 +153,7 @@ export default function HotelDetailScreen() {
     return () => {
       active = false;
     };
-  }, [hotelCode, markerPrice]);
+  }, [hotelCode, markerPrice, markerCurrency, rateKey, roomName, checkIn, checkOut]);
 
   const header = {
     headerShown: true,
@@ -163,6 +167,7 @@ export default function HotelDetailScreen() {
         style={{ flexDirection: 'row', alignItems: 'center', paddingHorizontal: 8 }}
       >
         <Ionicons name="arrow-back" size={20} color="#fff" />
+        <Text style={{ color: '#fff', marginLeft: 4, fontWeight: '700' }}>Navigation</Text>
       </TouchableOpacity>
     ),
   };
@@ -197,14 +202,7 @@ export default function HotelDetailScreen() {
       ? 'Unable to get price.'
       : `${hotel.currency ?? ''} $${hotel.price.toFixed(2)}`;
 
-  const roomLabel = hotel.roomName || 'Standard King';
-  const fullAddress = [
-    hotel.address ? formatHotelAddress(hotel.address) : '',
-    [hotel.city, hotel.stateCode === 'NS' ? 'NSW' : hotel.stateCode, hotel.postalCode]
-      .filter(Boolean)
-      .join(' '),
-    hotel.countryCode === 'AU' ? 'Australia' : hotel.countryCode,
-  ].filter(Boolean).join(', ');
+  
   // Get today's date
   const today = new Date();
 
@@ -245,34 +243,6 @@ export default function HotelDetailScreen() {
       )
     )
   ];
-
-    async function handleContinue() {
-    // Stop the user booking the same hotel for the same dates twice
-    const bookings = await loadReceivedBookings(userInfo?.email);
-    const alreadyBooked = bookings.some(
-      (b) => b.hotelName === hotel!.name && b.checkIn === formatDate(today)
-    );
-
-    if (alreadyBooked) {
-      Alert.alert('Already booked', 'You already have a booking at this hotel for these dates.');
-      return;
-    }
-
-    router.push({
-      pathname: '/hotelBooking',
-      params: {
-        hotelCode: hotel!.code,
-        hotelName: hotel!.name,
-        rateKey: hotel!.rateKey ?? '',
-        checkIn: formatDate(today),
-        checkOut: formatDate(tomorrow),
-        price: hotel!.price == null ? '' : String(hotel!.price),
-        currency: hotel!.currency ?? '',
-        roomName: roomLabel,
-        address: fullAddress,
-      },
-    });
-  }
 
   const viewerImages = photos.map((url) => ({
     uri: url,
@@ -351,11 +321,11 @@ export default function HotelDetailScreen() {
               <Text style={{ color: '#64748b', marginTop: 4 }}>{hotel.categoryName}</Text>
             )}
 
+              
 
-
-            {!!fullAddress && (
+            {!!hotel.address && (
               <Text style={{ color: '#475569', marginTop: 10 }}>
-                {fullAddress}
+                {formatHotelAddress(hotel.address)}{hotel.city ? `, ${hotel.city}` : ""}
               </Text>
             )}
 
@@ -429,7 +399,7 @@ export default function HotelDetailScreen() {
                       marginTop: 6,
                     }}
                   >
-                    {roomLabel}, 2 Adults
+                    {hotel.roomName ?? 'Room details available when a rate is returned'}
                   </Text>
 
                   <Text
@@ -443,12 +413,12 @@ export default function HotelDetailScreen() {
                   </Text>
 
                   <Text style={{ color: '#475569', marginTop: 4 }}>
-                    (Demo Price)
+                    {hotel.rateKey ? "Hotelbeds availability rate" : "Price not confirmed for these dates"}
                   </Text>
 
                   {/* Check-in/check-out dates. Today and tomorrow for demo purposes*/}
                   <Text style={{ color: '#475569', marginTop: 4 }}>
-                    {formatDate(today)} → {formatDate(tomorrow)}
+                    {hotel.checkIn ?? formatApiDate(today)} → {hotel.checkOut ?? formatApiDate(tomorrow)}
                   </Text>
 
                 </View>
@@ -486,14 +456,34 @@ export default function HotelDetailScreen() {
               </View>
 
             </View>
-
+            
 
 
             <TouchableOpacity
-              onPress={handleContinue}
-              style={{ marginTop: 26, backgroundColor: '#0B2E5C', borderRadius: 12, paddingVertical: 16, alignItems: 'center' }}
+              disabled={!hotel.rateKey || hotel.price == null}
+              onPress={() =>
+                router.push({
+                  pathname: '/hotelBooking',
+                  params: {
+                    hotelCode: hotel.code,
+                    hotelName: hotel.name,
+                    rateKey: hotel.rateKey ?? '',
+                    //checkIn: hotel.checkIn ?? '',
+                    //checkOut: hotel.checkOut ?? '',
+                    checkIn: hotel.checkIn ?? formatApiDate(today),
+                    checkOut: hotel.checkOut ?? formatApiDate(tomorrow),
+                    price: hotel.price == null ? '' : String(hotel.price),
+                    currency: hotel.currency ?? '',
+                    roomName: hotel.roomName ?? '',
+                    address: hotel.address
+                      ? formatHotelAddress(hotel.address)
+                      : '', 
+                  },
+                })
+              }
+              style={{ marginTop: 26, backgroundColor: hotel.rateKey ? '#0B2E5C' : '#94a3b8', borderRadius: 12, paddingVertical: 16, alignItems: 'center' }}
             >
-              <Text style={{ color: '#fff', fontWeight: '800', fontSize: 16 }}>Continue to booking</Text>
+              <Text style={{ color: '#fff', fontWeight: '800', fontSize: 16 }}>{hotel.rateKey ? "Continue to booking" : "Booking unavailable — no live rate"}</Text>
             </TouchableOpacity>
           </View>
         </ScrollView>
