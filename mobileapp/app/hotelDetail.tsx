@@ -270,6 +270,7 @@ export default function HotelDetailScreen() {
         currency: hotel!.currency ?? '',
         roomName: roomLabel,
         address: fullAddress,
+        imageUrl: photos[0] ?? '',
       },
     });
   }
