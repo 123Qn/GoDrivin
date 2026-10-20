@@ -5,11 +5,14 @@ import { useFonts } from 'expo-font';
 import { router } from 'expo-router';
 import HighlightCard from '@/components/HighlightCard';
 import { fetchRoadTrips, slugifyRegionName, type RoadTrip } from '@/services/adventureStages';
+import { tripCoverImage } from '@/lib/tripImages';
 
 const ADVENTURE_DETAIL_PATH = '/adventureDetail'; // route of the AdventureDetail screen
 const STAGE_ID_SA = 4;
 const STAGE_ID_NSW = 5;
 const MAX_HIGHLIGHTS = 5;
+
+const tripImage = (t: RoadTrip) => tripCoverImage(slugifyRegionName(t.region));
 
 type Poi = RoadTrip['pointsOfInterest'][number];
 
@@ -115,7 +118,7 @@ export default function HomeScreen() {
                       title: t.name,
                       region: t.region,
                       description: shortDescription(t),
-                      image: require('@/assets/images/hero.png'),
+                      image: tripImage(t),
                       stopCount: t.pointsOfInterest.length,
                       distanceKm: tripKm(t),
                     }}

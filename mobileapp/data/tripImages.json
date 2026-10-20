@@ -1,0 +1,45 @@
+{
+  "blue-mountains": {
+    "cover": "blue-mountains.jpg",
+    "points": {
+      "Lincoln's Rock": "https://live-production.wcms.abc-cdn.net.au/cbad49a0483edc7ddffa5e62dbdb0849?impolicy=wcms_crop_resize&cropH=863&cropW=1534&xPos=0&yPos=814&width=862&height=485",
+      "Wentworth Falls Lake": "https://assets.atdw-online.com.au/images/8ba247f0eddf89d26a348a07f55b6567.jpeg?rect=0%2C0%2C2048%2C1536&w=2048&h=1536&q=eyJ0eXBlIjoibGlzdGluZyIsImxpc3RpbmdJZCI6IjU2YjI0MjA1M2VkMTRjYTc0NTMxZjVkNCIsImRpc3RyaWJ1dG9ySWQiOiI1NmIxZWI5MzQ0ZmVjYTNkZjJlMzIwYzgiLCJhcGlrZXlJZCI6IjU2YjFlZTU5MGNmMjEzYWQyMGRjNTgxOSJ9",
+      "Sublime Point Lookout": "https://assets.atdw-online.com.au/images/c47e384c69a84e0f54dcf16e22cbe704.jpeg?rect=0%2C0%2C2048%2C1536&w=2048&h=1536&rot=360&q=eyJ0eXBlIjoibGlzdGluZyIsImxpc3RpbmdJZCI6IjU2YjI0MGRiM2VkMTRjYTc0NTMxZTIzNyIsImRpc3RyaWJ1dG9ySWQiOiI1NmIxZWI5MzQ0ZmVjYTNkZjJlMzIwYzgiLCJhcGlrZXlJZCI6IjU2YjFlZTU5MGNmMjEzYWQyMGRjNTgxOSJ9",
+      "Bygone Beautys Treasured Teapot Museum & Tearooms": "https://assets.atdw-online.com.au/images/3efd4d7a178e934d889a4b5c572117f8.jpeg?rect=187%2C0%2C2096%2C1572&w=1600&h=1200&&q=eyJ0eXBlIjoibGlzdGluZyIsImxpc3RpbmdJZCI6IjU3NzQ2MGFjMWU5YmJkNGM1ZWU0MDgzNyIsImRpc3RyaWJ1dG9ySWQiOiI1NmIxZWI5MzQ0ZmVjYTNkZjJlMzIwYzgiLCJhcGlrZXlJZCI6IjU2YjFlZTU5MGNmMjEzYWQyMGRjNTgxOSJ9",
+      "Malvern, Balmoral Roads & Lone Pine Avenue": "https://s3.ap-southeast-2.amazonaws.com/slnsw.war-memorials-register/production_d10/s3fs-public/lone_pine_war_memorial_leura_4.jpg",
+      "Three Sisters - Echo Point": "",
+      "Scenic World": "https://images.prismic.io/scenicworld-dev/ZyGLrK8jQArT0Abq_NEW_SKYWAY_02.jpg?auto=format%2Ccompress&rect=498%2C0%2C579%2C868&w=3840&fit=max&q=50",
+      "Narrow Neck Lookout": "https://assets.atdw-online.com.au/images/057a3c0572724bee51cc686ce6f7c37e.jpeg?rect=158%2C0%2C2048%2C1536&w=2048&h=1536&q=eyJ0eXBlIjoibGlzdGluZyIsImxpc3RpbmdJZCI6IjU2YjI0OTRkM2VkMTRjYTc0NTMyNmIzMCIsImRpc3RyaWJ1dG9ySWQiOiI1NmIxZWI5MzQ0ZmVjYTNkZjJlMzIwYzgiLCJhcGlrZXlJZCI6IjU2YjFlZTU5MGNmMjEzYWQyMGRjNTgxOSJ9",
+      "Cahill's Lookout": "https://i0.wp.com/hikingtheworld.blog/wp-content/uploads/2023/06/1X3A5991-LR-1024x683.jpg?ssl=1",
+      "Katoomba": "https://m.bluemts.com.au/imagesDB/gallery/DSC_0058.jpg"
+    }
+  },
+  "south-coast": {
+    "cover": "south-coast.jpg",
+    "points": {
+      "Fitzroy Falls": "",
+      "Burrawang": "",
+      "Belmore Falls": "",
+      "Robertson Nature Reserve": "",
+      "Robertson": "",
+      "Tourist Road - East Kangaloon": "",
+      "Bowral": "",
+      "Mittagong": ""
+    }
+  },
+  "north-coast": {
+    "cover": "north-coast.jpg",
+    "points": {
+      "Ballina Head Lookout": "",
+      "St Stephen's Presbyterian Church": "",
+      "Ballina Naval and Maritime Museum": "",
+      "Riversleigh House": "",
+      "Ballina Manor": "",
+      "Pioneer Cemetery": "",
+      "Black Head": "",
+      "Flat Rock": "",
+      "Pat Morton Lookout": "",
+      "Lennox Head & 7 mile Beach": ""
+    }
+  }
+}
