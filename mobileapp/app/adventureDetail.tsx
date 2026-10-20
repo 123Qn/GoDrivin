@@ -7,8 +7,7 @@ import { fetchRoadTrips, slugifyRegionName, RoadTrip } from '@/services/adventur
 import NswTourismRegionsMap from '@/components/maps/NswTourismRegionsMap';
 import SaTourismRegionsMap from '@/components/maps/SaTourismRegionsMap';
 import { useTrip } from '@/context/TripContext';
-
-const HERO_IMAGE = require('@/assets/images/hero.png');
+import { poiImage } from '@/lib/tripImages';
 
 const STAGE_ID_SA = 4;
 const STAGE_ID_NSW = 5;
@@ -38,7 +37,7 @@ export default function AdventureDetail() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { startTrip } = useTrip();
-  const { stageId, label } = useLocalSearchParams<{ stageId?: string; label?: string }>();
+  const { stageId, label, regionId } = useLocalSearchParams<{ stageId?: string; label?: string; regionId?: string }>();
 
   const numericStageId = stageId ? Number(stageId) : null;
   const stageConfig = numericStageId !== null ? STAGE_CONFIG[numericStageId] : undefined;
@@ -47,17 +46,35 @@ export default function AdventureDetail() {
   const [roadTrips, setRoadTrips] = useState<RoadTrip[] | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
 
+  const [selectedRegionId, setSelectedRegionId] = useState<string>(
+    regionId || stageConfig?.defaultRegionId || ''
+  );
+  const [selectedRegionLabel, setSelectedRegionLabel] = useState<string>(
+    (regionId && label) || stageConfig?.defaultRegionLabel || ''
+  );
+
+
   useEffect(() => {
+    if (!hasSubMap || !selectedRegionId) return;
+
     let isMounted = true;
+
+    setRoadTrips(null);
+    setLoadError(null);
 
     async function loadRoadTrips() {
       try {
-        const trips = await fetchRoadTrips();
+        const trips = await fetchRoadTrips(selectedRegionId);
+
         if (isMounted) {
           setRoadTrips(trips);
         }
       } catch (err) {
-        const message = err instanceof Error ? err.message : 'Failed to load trip data';
+        const message =
+          err instanceof Error
+            ? err.message
+            : 'Failed to load trip data';
+
         if (isMounted) {
           setLoadError(message);
         }
@@ -69,21 +86,17 @@ export default function AdventureDetail() {
     return () => {
       isMounted = false;
     };
-  }, []);
+  }, [selectedRegionId, hasSubMap]);
 
-  const [selectedRegionId, setSelectedRegionId] = useState<string>(
-    stageConfig?.defaultRegionId ?? ''
-  );
-  const [selectedRegionLabel, setSelectedRegionLabel] = useState<string>(
-    stageConfig?.defaultRegionLabel ?? ''
-  );
+
 
   useEffect(() => {
-    if (stageConfig) {
+    // Opened from the Home highlights with a regionId: keep that region instead of the default
+    if (stageConfig && !regionId) {
       setSelectedRegionId(stageConfig.defaultRegionId);
       setSelectedRegionLabel(stageConfig.defaultRegionLabel);
     }
-  }, [numericStageId]);
+  }, [numericStageId, regionId]);
 
   const [expandedPoiName, setExpandedPoiName] = useState<string | null>(null);
 
@@ -93,7 +106,7 @@ export default function AdventureDetail() {
 
   const selectedTrip =
     hasSubMap && roadTrips
-      ? roadTrips.find((trip) => slugifyRegionName(trip.region) === selectedRegionId) ?? null
+      ? roadTrips[0] ?? null
       : null;
 
   // track enable points
@@ -291,7 +304,7 @@ export default function AdventureDetail() {
                     {isExpanded && (
                       <View className="pl-10 pb-4">
                         <Image
-                          source={HERO_IMAGE}
+                          source={poiImage(selectedRegionId, point.name)}
                           className="w-full h-[160px] rounded-xl mb-3"
                           resizeMode="cover"
                         />
