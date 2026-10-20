@@ -49,17 +49,23 @@ export default function HomeScreen() {
 
   // Highlights = trips with the most stops first.
   useEffect(() => {
-    fetchRoadTrips()
-      .then((all) => {
-        const sorted = [...all].sort((a, b) => b.pointsOfInterest.length - a.pointsOfInterest.length);
-        sorted.length ? setTrips(sorted.slice(0, MAX_HIGHLIGHTS)) : setError('No road trips found');
-      })
-      .catch((e) => setError(e instanceof Error ? e.message : String(e)));
+    // The backend only returns trips when it gets a selectedRegionId, so ask for each region
+    Promise.all(
+      ['blue-mountains', 'south-coast', 'north-coast'].map((id) =>
+        fetch(`${process.env.EXPO_PUBLIC_API_URL}/api/roadtrips/?selectedRegionId=${id}`)
+          .then((r) => r.json() as Promise<RoadTrip[]>)
+          .then((list) => list.map((t) => ({ ...t, regionId: id }))) // remember which region id it came from
+          .catch(() => [] as RoadTrip[])
+      )
+    ).then((lists) => {
+      const sorted = lists.flat().sort((a, b) => b.pointsOfInterest.length - a.pointsOfInterest.length);
+      sorted.length ? setTrips(sorted.slice(0, MAX_HIGHLIGHTS)) : setError('No road trips found');
+    });
   }, []);
   const openTrip = (t: RoadTrip) =>
     router.push({
       pathname: ADVENTURE_DETAIL_PATH as any,
-      params: { stageId: String(stageFor(t)), regionId: slugifyRegionName(t.region), label: t.region },
+      params: { stageId: String(stageFor(t)), regionId: (t as any).regionId ?? slugifyRegionName(t.region), label: t.region },
     });
 
   if (!fontsLoaded) {

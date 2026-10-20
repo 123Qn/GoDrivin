@@ -37,7 +37,8 @@
         "monochromeImage": "./assets/images/android-icon-monochrome.png"
       },
       "predictiveBackGestureEnabled": false,
-      "package": "com.godrivin.app"
+      "package": "com.godrivin.app",
+      "softwareKeyboardLayoutMode": "resize"
     },
     "web": {
       "output": "static",

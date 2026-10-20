@@ -22,8 +22,8 @@ export type RoadTrip = {
   pointsOfInterest: PointOfInterest[];
 };
 
-export async function fetchRoadTrips(): Promise<RoadTrip[]> {
-  const response = await fetch(`${API_BASE_URL}/api/roadtrips/`);
+export async function fetchRoadTrips(selectedRegionId: string): Promise<RoadTrip[]> {
+  const response = await fetch(`${API_BASE_URL}/api/roadtrips/?selectedRegionId=${encodeURIComponent(selectedRegionId)}`);
 
   if (!response.ok) {
     throw new Error(`Failed to load road trips (status ${response.status})`);

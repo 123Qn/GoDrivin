@@ -165,16 +165,7 @@ def create_checkout_session(request):
                 status=400,
             )
 
-        # Validate the expected demo price range ($200–$400).
-        if (
-            not price.is_finite()
-            or not Decimal("200") <= price <= Decimal("400")
-            or price != price.to_integral_value()
-        ):
-            return JsonResponse(
-                {"error": "Demo price must be a whole dollar amount between $200 and $400"},
-                status=400,
-            )
+
 
         price = price.quantize(Decimal("0.01"))
         currency = "AUD"

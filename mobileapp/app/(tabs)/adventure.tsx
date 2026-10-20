@@ -85,18 +85,6 @@ export default function Adventure() {
         <Text className="font-gothic text-sm text-gray-800 mb-4">
           support@godrivin.com.au
         </Text>
-        <Text className="font-gothic text-sm text-gray-500 mb-[5px]">Follow us...</Text>
-        <View className="flex-row gap-3 mb-3">
-          {SOCIAL_LINKS.map((social) => (
-            <TouchableOpacity
-              key={social.id}
-              onPress={() => handleSocialPress(social.url)}
-              className="w-9 h-9 rounded-full bg-[#F4B400] items-center justify-center"
-            >
-              <FontAwesome5 name={social.icon} size={16} color="#1a1a1a" />
-            </TouchableOpacity>
-          ))}
-        </View>
       </View>
     </View>
   );

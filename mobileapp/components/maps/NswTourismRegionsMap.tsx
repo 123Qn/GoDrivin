@@ -7,15 +7,16 @@ import { NSW_VIEWBOX, NSW_TOURISM_REGIONS } from '@/data/nswTourismRegions';
 
 type Props = {
   onRegionPress: (regionId: string, label: string) => void;
+  initialSelectedId?: string;
 };
 
-export default function NswTourismRegionsMap({ onRegionPress }: Props) {
+export default function NswTourismRegionsMap({ onRegionPress, initialSelectedId = 'blue-mountains' }: Props) {
   return (
     <TourismRegionsMap
       viewBox={NSW_VIEWBOX}
       regions={NSW_TOURISM_REGIONS}
       onRegionPress={onRegionPress}
-      initialSelectedId="blue-mountains"  // Added to fix issue of blue mountains tile not being yellow by default
+      initialSelectedId={initialSelectedId}
       selectedFill="#FFBD00"
       defaultFill="#00A7BD"
       stroke="#fff"

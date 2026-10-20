@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react';
 import {
   ActivityIndicator,
-  Image,
   Alert,
+  Image,
   ScrollView,
   Text,
   TouchableOpacity,
@@ -15,8 +15,9 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import ImageView from 'react-native-image-viewing';
 import { useAuth } from '../context/AuthContext';
 import { loadReceivedBookings } from '@/lib/bookingStorage';
+
 import {
-  getDatabaseHotelDetail,
+  getHotelDetail,
   type HotelDetail
 } from '@/services/hotelApi';
 
@@ -77,13 +78,16 @@ function formatHotelAddress(address: string): string {
 
 
 export default function HotelDetailScreen() {
-  const { hotelCode, checkIn, checkOut, hotelName, markerPrice } = useLocalSearchParams<{
+  const { hotelCode, checkIn, checkOut, hotelName, markerPrice, markerCurrency, rateKey, roomName } = useLocalSearchParams<{
     hotelCode: string;
     checkIn?: string;
     checkOut?: string;
     hotelName?: string;
     //hotelStars?: string;
     markerPrice?: string;
+    markerCurrency?: string;
+    rateKey?: string;
+    roomName?: string;
   }>();
 
   const [hotel, setHotel] = useState<HotelDetail | null>(null);
@@ -109,8 +113,9 @@ export default function HotelDetailScreen() {
       return;
     }
 
-    getDatabaseHotelDetail(hotelCode)
+    getHotelDetail(hotelCode)
       .then((data) => {
+
         if (active) {
           const parsedPrice =
             markerPrice != null && markerPrice.trim() !== ''
@@ -127,7 +132,11 @@ export default function HotelDetailScreen() {
 
             // Use the same price as the clicked marker
             price: validMarkerPrice ? parsedPrice : data.price,
-            currency: validMarkerPrice ? 'AUD' : data.currency,
+            currency: validMarkerPrice ? (markerCurrency || 'AUD') : data.currency,
+            rateKey: rateKey || null,
+            roomName: roomName || null,
+            checkIn: checkIn || data.checkIn,
+            checkOut: checkOut || data.checkOut,
           });
         }
       })
@@ -149,7 +158,7 @@ export default function HotelDetailScreen() {
     return () => {
       active = false;
     };
-  }, [hotelCode, markerPrice]);
+  }, [hotelCode, markerPrice, markerCurrency, rateKey, roomName, checkIn, checkOut]);
 
   const header = {
     headerShown: true,
@@ -163,6 +172,7 @@ export default function HotelDetailScreen() {
         style={{ flexDirection: 'row', alignItems: 'center', paddingHorizontal: 8 }}
       >
         <Ionicons name="arrow-back" size={20} color="#fff" />
+        <Text style={{ color: '#fff', marginLeft: 4, fontWeight: '700' }}>Navigation</Text>
       </TouchableOpacity>
     ),
   };
@@ -197,14 +207,7 @@ export default function HotelDetailScreen() {
       ? 'Unable to get price.'
       : `${hotel.currency ?? ''} $${hotel.price.toFixed(2)}`;
 
-  const roomLabel = hotel.roomName || 'Standard King';
-  const fullAddress = [
-    hotel.address ? formatHotelAddress(hotel.address) : '',
-    [hotel.city, hotel.stateCode === 'NS' ? 'NSW' : hotel.stateCode, hotel.postalCode]
-      .filter(Boolean)
-      .join(' '),
-    hotel.countryCode === 'AU' ? 'Australia' : hotel.countryCode,
-  ].filter(Boolean).join(', ');
+  
   // Get today's date
   const today = new Date();
 
@@ -246,8 +249,8 @@ export default function HotelDetailScreen() {
     )
   ];
 
-    async function handleContinue() {
-    // Stop the user booking the same hotel for the same dates twice
+  async function handleContinue() {
+  // Stop the user booking the same hotel for the same dates twice
     const bookings = await loadReceivedBookings(userInfo?.email);
     const alreadyBooked = bookings.some(
       (b) => b.hotelName === hotel!.name && b.checkIn === formatDate(today)
@@ -264,13 +267,14 @@ export default function HotelDetailScreen() {
         hotelCode: hotel!.code,
         hotelName: hotel!.name,
         rateKey: hotel!.rateKey ?? '',
-        checkIn: formatDate(today),
-        checkOut: formatDate(tomorrow),
+        checkIn: hotel!.checkIn ?? formatApiDate(today),
+        checkOut: hotel!.checkOut ?? formatApiDate(tomorrow),
         price: hotel!.price == null ? '' : String(hotel!.price),
         currency: hotel!.currency ?? '',
-        roomName: roomLabel,
-        address: fullAddress,
-        imageUrl: photos[0] ?? '',
+        roomName: hotel!.roomName ?? '',
+        address: hotel!.address
+          ? formatHotelAddress(hotel!.address)
+          : '', 
       },
     });
   }
@@ -310,7 +314,7 @@ export default function HotelDetailScreen() {
                       style={{ width: screenWidth, height: 240 }}
                       resizeMode="cover"
                       onError={(event) => {
-                        console.error(
+                        console.log(
                           `Failed to load image ${index + 1} for ${hotel.name}:`,
                           url,
                           event.nativeEvent.error
@@ -348,17 +352,14 @@ export default function HotelDetailScreen() {
           )}
           <View style={{ padding: 20 }}>
             <Text style={{ fontSize: 25, fontWeight: '800', color: '#0B2E5C' }}>{hotel.name}</Text>
-            {!!hotel.categoryName && (
-              <Text style={{ color: '#64748b', marginTop: 4 }}>{hotel.categoryName}</Text>
-            )}
+            
 
-
-
-            {!!fullAddress && (
+            {!!hotel.address && (
               <Text style={{ color: '#475569', marginTop: 10 }}>
-                {fullAddress}
+                {formatHotelAddress(hotel.address)}{hotel.city ? `, ${hotel.city}` : ""}
               </Text>
             )}
+
 
             <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: 8 }}>
 
@@ -370,6 +371,7 @@ export default function HotelDetailScreen() {
                   style={{ width: 18, height: 18 }}
                   resizeMode="contain"
                 />
+                
               ))}
 
               {/* Half stars */}
@@ -381,6 +383,8 @@ export default function HotelDetailScreen() {
                   resizeMode="contain"
                 />
               ))}
+
+
 
             </View>
 
@@ -430,7 +434,7 @@ export default function HotelDetailScreen() {
                       marginTop: 6,
                     }}
                   >
-                    {roomLabel}, 2 Adults
+                    {hotel.roomName ?? 'Standard King, 2 Adults\n(Demo room, not real availability)'}
                   </Text>
 
                   <Text
@@ -444,12 +448,12 @@ export default function HotelDetailScreen() {
                   </Text>
 
                   <Text style={{ color: '#475569', marginTop: 4 }}>
-                    (Demo Price)
+                    {hotel.rateKey ? "Hotelbeds availability rate" : "(Demo price)"}
                   </Text>
 
                   {/* Check-in/check-out dates. Today and tomorrow for demo purposes*/}
                   <Text style={{ color: '#475569', marginTop: 4 }}>
-                    {formatDate(today)} → {formatDate(tomorrow)}
+                    {hotel.checkIn ?? formatApiDate(today)} → {hotel.checkOut ?? formatApiDate(tomorrow)}
                   </Text>
 
                 </View>
@@ -487,12 +491,13 @@ export default function HotelDetailScreen() {
               </View>
 
             </View>
-
+            
 
 
             <TouchableOpacity
+              // disabled={!hotel.rateKey || hotel.price == null}  
               onPress={handleContinue}
-              style={{ marginTop: 26, backgroundColor: '#0B2E5C', borderRadius: 12, paddingVertical: 16, alignItems: 'center' }}
+              style={{ marginTop: 26, backgroundColor:  '#0B2E5C' , borderRadius: 12, paddingVertical: 16, alignItems: 'center' }}
             >
               <Text style={{ color: '#fff', fontWeight: '800', fontSize: 16 }}>Continue to booking</Text>
             </TouchableOpacity>
