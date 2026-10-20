@@ -171,7 +171,7 @@ export default function Map() {
 
   const initialCameraPosition = useMemo(() => {
     const verticalPadding = Math.max(
-      insets.top + 64,
+      insets.top + 160,
       insets.bottom + 96
     );
 
@@ -187,9 +187,12 @@ export default function Map() {
     height,
     insets.top,
     insets.bottom,
-]);
+  ]);
 
-  console.log('Incoming points from Adventure:', incomingPoints);
+  useEffect(() => {
+    console.log('Incoming points from Adventure:', incomingPoints);
+  }, [incomingPoints]);
+
   // The preview and navigation screens use the same Google navigation GPS feed.
   // Raw physical device GPS is never substituted with a Katoomba constant.
   useFocusEffect(useCallback(() => {
@@ -318,7 +321,7 @@ export default function Map() {
       hotelCode: hotel.code, hotelName: hotel.name,
       markerPrice: hotel.price == null ? '' : String(hotel.price),
       markerCurrency: hotel.currency ?? '', rateKey: hotel.rateKey ?? '',
-      roomName: hotel.roomName ?? '', checkIn: hotel.checkIn ?? '',
+      roomName: hotel.roomName?.trim() || 'Standard King (demo)', checkIn: hotel.checkIn ?? '',
       checkOut: hotel.checkOut ?? '',
     } });
   }, [visibleHotels]);
@@ -516,61 +519,38 @@ export default function Map() {
         }}
       />
 
-      {/* Floating back button */}
-      <TouchableOpacity
-        onPress={handleBackToAdventure}
+      {/* Header - same style as adventureDetail.tsx */}
+      <View
         style={{
           position: 'absolute',
-          top: insets.top + 12,
-          left: 16,
-          width: 40,
-          height: 40,
-          borderRadius: 20,
-          backgroundColor: 'rgba(255,255,255,0.9)',
-          justifyContent: 'center',
+          top: 0,
+          left: 0,
+          right: 0,
+          paddingTop: insets.top,
+          height: insets.top + 56,
+          backgroundColor: '#0B2E5C',
+          flexDirection: 'row',
           alignItems: 'center',
-          shadowColor: '#000',
-          shadowOffset: { width: 0, height: 2 },
-          shadowOpacity: 0.15,
-          shadowRadius: 4,
-          elevation: 4,
+          paddingHorizontal: 16,
+          zIndex: 10,
         }}
       >
-        <Ionicons
-          name="arrow-back"
-          size={22}
-          color="#0B2E5C"
-        />
-      </TouchableOpacity>
-
-      {/* Trip name pill next to the back button */}
-      {tripName ? (
-        <View
-          style={{
-            position: 'absolute',
-            top: insets.top + 12,
-            left: 64,
-            right: 16,
-            height: 40,
-            borderRadius: 20,
-            backgroundColor: 'rgba(255,255,255,0.9)',
-            justifyContent: 'center',
-            paddingHorizontal: 14,
-            shadowColor: '#000',
-            shadowOffset: { width: 0, height: 2 },
-            shadowOpacity: 0.15,
-            shadowRadius: 4,
-            elevation: 4,
-          }}
+        <TouchableOpacity
+          onPress={handleBackToAdventure}
+          className="w-16 z-10"
         >
-          <Text
-            className="font-gothic-bold text-[#0B2E5C] text-sm"
-            numberOfLines={1}
-          >
-            {tripName}
+          <Text className="font-gothic text-white text-base">
+            Back
           </Text>
-        </View>
-      ) : null}
+        </TouchableOpacity>
+
+        <Text
+          pointerEvents="none"
+          className="font-gothic-bold text-white text-lg flex-1 text-center -ml-16"
+        >
+          {tripName || 'Map'}
+        </Text>
+      </View>
 
       <View style={{ position: 'absolute', top: insets.top + 62, left: 12, right: 12,
         backgroundColor: 'rgba(255,255,255,0.96)', borderRadius: 14, padding: 10,

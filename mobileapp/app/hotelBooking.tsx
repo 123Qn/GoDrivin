@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ComponentProps, type ReactNode } from 'react';
-import { Image, ScrollView, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import { Image, ScrollView, Text, TextInput, TouchableOpacity, View, KeyboardAvoidingView, Platform } from 'react-native';
 import { Stack, router, useLocalSearchParams } from 'expo-router';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -102,6 +102,7 @@ export default function HotelBooking() {
     price?: string;
     currency?: string;
     address?: string;
+    city?: string;
     imageUrl?: string; // first hotel photo, sent by hotelDetail
   }>();
 
@@ -221,186 +222,195 @@ export default function HotelBooking() {
     <View className="flex-1 bg-[#F4F6FA]">
       <Stack.Screen options={{ headerShown: false }} />
 
-      <ScrollView
-        className="flex-1"
-        contentContainerStyle={{ paddingBottom: 130 + insets.bottom }}
-        keyboardShouldPersistTaps="handled"
+      <KeyboardAvoidingView
+        style={{ flex: 1 }}
+        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
       >
-        {/* ----- Hotel photo ----- */}
-        <View style={{ height: 250 + insets.top }} className="bg-slate-300">
-          <Image
-            source={
-              params.imageUrl && !imageFailed
-                ? { uri: params.imageUrl }
-                : require('@/assets/images/hero.png') // fallback when the hotel has no photo
-            }
-            onError={() => setImageFailed(true)}
-            className="h-full w-full"
-            resizeMode="cover"
-          />
-          {/* Darker towards the bottom so the white text is readable on any photo */}
-          <View className="absolute inset-0 bg-black/15" />
-          <View className="absolute bottom-0 left-0 right-0 h-32 bg-black/35" />
+        <ScrollView
+          className="flex-1"
+          contentContainerStyle={{ paddingBottom: 130 + insets.bottom }}
+          keyboardShouldPersistTaps="handled"
+        >
+          {/* ----- Hotel photo ----- */}
+          <View style={{ height: 250 + insets.top }} className="bg-slate-300">
+            <Image
+              source={
+                params.imageUrl && !imageFailed
+                  ? { uri: params.imageUrl }
+                  : require('@/assets/images/hero.png') // fallback when the hotel has no photo
+              }
+              onError={() => setImageFailed(true)}
+              className="h-full w-full"
+              resizeMode="cover"
+            />
+            {/* Darker towards the bottom so the white text is readable on any photo */}
+            <View className="absolute inset-0 bg-black/15" />
+            <View className="absolute bottom-0 left-0 right-0 h-32 bg-black/35" />
 
-          {/* Back arrow */}
-          <TouchableOpacity
-            onPress={() => router.back()}
-            className="absolute left-4 h-10 w-10 items-center justify-center rounded-full bg-white/90"
-            style={{ top: insets.top + 8 }}
-            accessibilityLabel="Back to hotel"
-          >
-            <MaterialCommunityIcons name="arrow-left" size={22} color={NAVY} />
-          </TouchableOpacity>
+            {/* Back arrow */}
+            <TouchableOpacity
+              onPress={() => router.back()}
+              className="absolute left-4 h-10 w-10 items-center justify-center rounded-full bg-white/90"
+              style={{ top: insets.top + 8 }}
+              accessibilityLabel="Back to hotel"
+            >
+              <MaterialCommunityIcons name="arrow-left" size={22} color={NAVY} />
+            </TouchableOpacity>
 
-          <View className="absolute bottom-12 left-5 right-5">
-            <Text className="font-gothic-bold text-[24px] leading-[30px] text-white" numberOfLines={2}>
-              {params.hotelName}
-            </Text>
-            {!!params.address && (
-              <View className="mt-1.5 flex-row items-center">
-                <MaterialCommunityIcons name="map-marker" size={14} color="#fff" />
-                <Text className="ml-1 flex-1 font-gothic text-[13px] text-white/90" numberOfLines={1}>
-                  {params.address}
-                </Text>
-              </View>
-            )}
-          </View>
-        </View>
-
-        <View className="px-4">
-          {/* ----- Stay summary (overlaps the photo) ----- */}
-          <View
-            className="-mt-8 rounded-2xl bg-white p-4"
-            style={{ shadowColor: '#0B2E5C', shadowOpacity: 0.12, shadowRadius: 14, shadowOffset: { width: 0, height: 6 }, elevation: 5 }}
-          >
-            <View className="flex-row items-center">
-              <View className="flex-1">
-                <Text className="font-gothic text-[11px] uppercase tracking-[0.6px] text-slate-400">Check-in</Text>
-                <Text className="mt-0.5 font-gothic-bold text-[15px] text-[#0B2E5C]">{prettyDate(params.checkIn)}</Text>
-              </View>
-
-              <View className="items-center px-2">
-                <View className="rounded-full bg-[#FFBD00]/20 px-2.5 py-1">
-                  <Text className="font-gothic-bold text-[11px] text-[#8A6500]">
-                    {nights} night{nights > 1 ? 's' : ''}
-                  </Text>
-                </View>
-                <MaterialCommunityIcons name="arrow-right" size={16} color={MUTED} style={{ marginTop: 2 }} />
-              </View>
-
-              <View className="flex-1 items-end">
-                <Text className="font-gothic text-[11px] uppercase tracking-[0.6px] text-slate-400">Check-out</Text>
-                <Text className="mt-0.5 font-gothic-bold text-[15px] text-[#0B2E5C]">{prettyDate(params.checkOut)}</Text>
-              </View>
-            </View>
-
-            <View className="my-3.5 h-px bg-slate-100" />
-
-            <View className="flex-row flex-wrap items-center">
-              {!!params.roomName && (
-                <View className="mb-1 mr-2 flex-row items-center rounded-full bg-slate-100 px-3 py-1.5">
-                  <MaterialCommunityIcons name="bed-outline" size={14} color={NAVY} />
-                  <Text className="ml-1.5 font-gothic text-[12px] text-[#0B2E5C]" numberOfLines={1}>
-                    {params.roomName}
+            <View className="absolute bottom-12 left-5 right-5">
+              <Text className="font-gothic-bold text-[24px] leading-[30px] text-white" numberOfLines={2}>
+                {params.hotelName}
+              </Text>
+              {!!params.address && (
+                <View className="mt-1.5 flex-row items-center">
+                  <MaterialCommunityIcons name="map-marker" size={14} color="#fff" />
+                  <Text className="ml-1 flex-1 font-gothic text-[13px] text-white/90" numberOfLines={1}>
+                    {[params.address, params.city].filter(Boolean).join(', ')}
                   </Text>
                 </View>
               )}
-              <View className="mb-1 flex-row items-center rounded-full bg-slate-100 px-3 py-1.5">
-                <MaterialCommunityIcons name="account-multiple-outline" size={14} color={NAVY} />
-                <Text className="ml-1.5 font-gothic text-[12px] text-[#0B2E5C]">2 Adults</Text>
+            </View>
+
+          </View>
+
+          <View className="px-4">
+            {/* ----- Stay summary (overlaps the photo) ----- */}
+            <View
+              className="-mt-8 rounded-2xl bg-white p-4"
+              style={{ shadowColor: '#0B2E5C', shadowOpacity: 0.12, shadowRadius: 14, shadowOffset: { width: 0, height: 6 }, elevation: 5 }}
+            >
+              <View className="flex-row items-center">
+                <View className="flex-1">
+                  <Text className="font-gothic text-[11px] uppercase tracking-[0.6px] text-slate-400">Check-in</Text>
+                  <Text className="mt-0.5 font-gothic-bold text-[15px] text-[#0B2E5C]">{prettyDate(params.checkIn)}</Text>
+                </View>
+
+                <View className="items-center px-2">
+                  <View className="rounded-full bg-[#FFBD00]/20 px-2.5 py-1">
+                    <Text className="font-gothic-bold text-[11px] text-[#8A6500]">
+                      {nights} night{nights > 1 ? 's' : ''}
+                    </Text>
+                  </View>
+                  <MaterialCommunityIcons name="arrow-right" size={16} color={MUTED} style={{ marginTop: 2 }} />
+                </View>
+
+                <View className="flex-1 items-end">
+                  <Text className="font-gothic text-[11px] uppercase tracking-[0.6px] text-slate-400">Check-out</Text>
+                  <Text className="mt-0.5 font-gothic-bold text-[15px] text-[#0B2E5C]">{prettyDate(params.checkOut)}</Text>
+                </View>
+              </View>
+
+              <View className="my-3.5 h-px bg-slate-100" />
+
+              <View className="flex-row flex-wrap items-center">
+                {!!params.roomName && (
+                  <View className="mb-1 mr-2 flex-row items-center rounded-full bg-slate-100 px-3 py-1.5">
+                    <MaterialCommunityIcons name="bed-outline" size={14} color={NAVY} />
+                    <Text className="ml-1.5 font-gothic text-[12px] text-[#0B2E5C]" numberOfLines={1}>
+                      {params.roomName}
+                    </Text>
+                  </View>
+                )}
+
+                <View className="mb-1 flex-row items-center rounded-full bg-slate-100 px-3 py-1.5">
+                  <MaterialCommunityIcons name="account-multiple-outline" size={14} color={NAVY} />
+                  <Text className="ml-1.5 font-gothic text-[12px] text-[#0B2E5C]">2 Adults</Text>
+                </View>
               </View>
             </View>
+
+            {/* ----- Form ----- */}
+            <Section title="Personal details" icon="account-outline">
+              <Field
+                label="First name"
+                icon="account-outline"
+                value={firstName}
+                onChangeText={setFirstName}
+                error={errors.firstName}
+                autoComplete="given-name"
+              />
+              <Field
+                label="Last name"
+                icon="account-outline"
+                value={lastName}
+                onChangeText={setLastName}
+                error={errors.lastName}
+                autoComplete="family-name"
+              />
+            </Section>
+
+            <Section title="Contact details" icon="card-account-mail-outline">
+              <Field
+                label="Email"
+                icon="email-outline"
+                value={email}
+                onChangeText={setEmail}
+                keyboardType="email-address"
+                autoCapitalize="none"
+                autoComplete="email"
+                error={errors.email}
+              />
+              <Text className="mt-2 font-gothic text-[12px] text-slate-400">
+                We'll send your booking confirmation to this email.
+              </Text>
+              <Field
+                label="Phone"
+                icon="phone-outline"
+                value={phone}
+                onChangeText={setPhone}
+                keyboardType="phone-pad"
+                placeholder="0412 345 678"
+                autoComplete="tel"
+                error={errors.phone}
+              />
+            </Section>
+
+            <Section title="Home address" icon="home-outline">
+              <Field
+                label="Address line 1"
+                icon="map-marker-outline"
+                value={address}
+                onChangeText={onAddressChange}
+                placeholder="Start typing your address…"
+                autoCorrect={false}
+                error={errors.address}
+              />
+              {suggestions.length > 0 && (
+                <View className="mt-1.5 overflow-hidden rounded-xl border border-slate-200 bg-white">
+                  {suggestions.map((s) => (
+                    <TouchableOpacity
+                      key={s.id}
+                      onPress={() => pickSuggestion(s.text)}
+                      className="flex-row items-center border-b border-slate-100 px-3 py-3"
+                    >
+                      <MaterialCommunityIcons name="map-marker-outline" size={16} color={MUTED} />
+                      <Text className="ml-2 flex-1 font-gothic text-[14px] text-[#0B2E5C]">{s.text}</Text>
+                    </TouchableOpacity>
+                  ))}
+                  <Text className="px-3 py-1.5 text-right font-gothic text-[10px] text-slate-400">Powered by Google</Text>
+                </View>
+              )}
+
+              <Field
+                label="Address line 2 (optional)"
+                icon="office-building-outline"
+                value={address2}
+                onChangeText={setAddress2}
+                placeholder="Apartment, unit, floor…"
+              />
+            </Section>
+
+            <View className="mt-5 flex-row items-center justify-center">
+              <MaterialCommunityIcons name="lock-outline" size={14} color={MUTED} />
+              <Text className="ml-1 font-gothic text-[12px] text-slate-400">
+                Secure payment with Stripe on the next step
+              </Text>
+            </View>
           </View>
+        </ScrollView>
 
-          {/* ----- Form ----- */}
-          <Section title="Personal details" icon="account-outline">
-            <Field
-              label="First name"
-              icon="account-outline"
-              value={firstName}
-              onChangeText={setFirstName}
-              error={errors.firstName}
-              autoComplete="given-name"
-            />
-            <Field
-              label="Last name"
-              icon="account-outline"
-              value={lastName}
-              onChangeText={setLastName}
-              error={errors.lastName}
-              autoComplete="family-name"
-            />
-          </Section>
+      </KeyboardAvoidingView>
 
-          <Section title="Contact details" icon="card-account-mail-outline">
-            <Field
-              label="Email"
-              icon="email-outline"
-              value={email}
-              onChangeText={setEmail}
-              keyboardType="email-address"
-              autoCapitalize="none"
-              autoComplete="email"
-              error={errors.email}
-            />
-            <Field
-              label="Phone"
-              icon="phone-outline"
-              value={phone}
-              onChangeText={setPhone}
-              keyboardType="phone-pad"
-              placeholder="0412 345 678"
-              autoComplete="tel"
-              error={errors.phone}
-            />
-            <Text className="mt-2 font-gothic text-[12px] text-slate-400">
-              We'll send your booking confirmation to this email.
-            </Text>
-          </Section>
-
-          <Section title="Home address" icon="home-outline">
-            <Field
-              label="Address line 1"
-              icon="map-marker-outline"
-              value={address}
-              onChangeText={onAddressChange}
-              placeholder="Start typing your address…"
-              autoCorrect={false}
-              error={errors.address}
-            />
-            {suggestions.length > 0 && (
-              <View className="mt-1.5 overflow-hidden rounded-xl border border-slate-200 bg-white">
-                {suggestions.map((s) => (
-                  <TouchableOpacity
-                    key={s.id}
-                    onPress={() => pickSuggestion(s.text)}
-                    className="flex-row items-center border-b border-slate-100 px-3 py-3"
-                  >
-                    <MaterialCommunityIcons name="map-marker-outline" size={16} color={MUTED} />
-                    <Text className="ml-2 flex-1 font-gothic text-[14px] text-[#0B2E5C]">{s.text}</Text>
-                  </TouchableOpacity>
-                ))}
-                <Text className="px-3 py-1.5 text-right font-gothic text-[10px] text-slate-400">Powered by Google</Text>
-              </View>
-            )}
-
-            <Field
-              label="Address line 2 (optional)"
-              icon="office-building-outline"
-              value={address2}
-              onChangeText={setAddress2}
-              placeholder="Apartment, unit, floor…"
-            />
-          </Section>
-
-          <View className="mt-5 flex-row items-center justify-center">
-            <MaterialCommunityIcons name="lock-outline" size={14} color={MUTED} />
-            <Text className="ml-1 font-gothic text-[12px] text-slate-400">
-              Secure payment with Stripe on the next step
-            </Text>
-          </View>
-        </View>
-      </ScrollView>
 
       {/* ----- Sticky total + button ----- */}
       <View

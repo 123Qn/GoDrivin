@@ -75,6 +75,7 @@ export default function TabLayout() {
         options={{
           title: 'Map',
           href: tripStarted ? undefined : null,
+          headerShown: false, // Hide the automatic header, will instead use a custom one with Trip Name and back button
           tabBarIcon: ({ color, focused }) => (
             <Ionicons name={focused ? 'map' : 'map-outline'} size={24} color={color} />
           ),
