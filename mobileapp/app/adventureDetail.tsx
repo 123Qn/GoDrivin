@@ -12,7 +12,7 @@ import { poiImage } from '@/lib/tripImages';
 const STAGE_ID_SA = 4;
 const STAGE_ID_NSW = 5;
 
-type SubMapComponent = (props: { onRegionPress: (id: string, label: string) => void }) => ReactElement;
+type SubMapComponent = (props: { onRegionPress: (id: string, label: string) => void; initialSelectedId?: string }) => ReactElement;
 
 type StageConfig = {
   MapComponent: SubMapComponent;
@@ -191,7 +191,7 @@ export default function AdventureDetail() {
         {hasSubMap && stageConfig && (
           <>
             <View className="items-center mt-4 px-6" style={{ height: 260 }}>
-              <stageConfig.MapComponent onRegionPress={handleRegionPress} />
+              <stageConfig.MapComponent onRegionPress={handleRegionPress} initialSelectedId={selectedRegionId} />
             </View>
 
             <Text className="font-gothic-bold text-base text-[#0B2E5C] text-center mt-2 mb-1">

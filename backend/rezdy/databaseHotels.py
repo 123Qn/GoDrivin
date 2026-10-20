@@ -76,44 +76,29 @@ def allHotels(request):
 # Returns the info needed for navigation-map pins
 @require_GET
 def hotelMapLocations(request):
-    hotels = (
-        Hotel.objects
-        .filter(zone_code__in=[34])
-        .values("code", "name", "latitude", "longitude")
-    )
+    """Legacy DB-only map endpoint. No hard-coded Katoomba data or random index list.
 
-    
-    result = [
-        {
-            "code": hotel["code"],
-            "name": hotel["name"],
-            "latitude": float(hotel["latitude"]),
-            "longitude": float(hotel["longitude"]),
-            #"price": 205.05
-        }
-        for hotel in hotels
-        if hotel["latitude"] is not None
-        and hotel["longitude"] is not None
-        # Use Andy's haversine function. Radius 15 km
-        # First lat/long are the hard-coded co-ords used by front-end
-        and haversine(-33.7031, 150.2907, float(hotel["latitude"]), float(hotel["longitude"])) < 15
-    ]
-    print(len(result))
-    print("---------------------------------")
+    Prefer POST /api/hotels/tour/ for the current tour-aware mobile experience.
+    """
+    from .tour_hotels import coordinate, VALID_RADII
+    try:
+        lat, lng = coordinate(request.GET.get('latitude'), request.GET.get('longitude'))
+        radius = int(request.GET.get('radius', 5))
+        if radius not in VALID_RADII:
+            raise ValueError('Radius must be 1, 5, 10 or 25 km')
+    except (TypeError, ValueError) as exc:
+        return JsonResponse({'error': str(exc)}, status=400)
 
-    # Only return 8 hotels to avoid clutter on map
-    #result = result[:8]
-
-    for hotel in hotels:
-        distance = haversine(-33.7031, 150.2907, float(hotel["latitude"]), float(hotel["longitude"]))
-        print(f"{hotel["name"]}")
-        print(f"Distance: {distance} km.")
-
-    # Only return these hotels to avoid clutter:
-    partialHotelList = [4,6,12,14,19,21,22]
-    result = [result[i] for i in partialHotelList]
-
-    return JsonResponse({"hotels": result})
+    hotels = Hotel.objects.filter(latitude__isnull=False, longitude__isnull=False)
+    matches = []
+    for hotel in hotels.only('code', 'name', 'latitude', 'longitude'):
+        hotel_lat, hotel_lng = float(hotel.latitude), float(hotel.longitude)
+        if haversine(lat, lng, hotel_lat, hotel_lng) <= radius:
+            matches.append({
+                'code': hotel.code, 'name': hotel.name,
+                'latitude': hotel_lat, 'longitude': hotel_lng,
+            })
+    return JsonResponse({'hotels': matches})
 
 
 

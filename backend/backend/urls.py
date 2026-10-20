@@ -13,6 +13,7 @@ from rezdy.views import (
     MarkBookingConfirmedView,
     RoutePolylineView,
     hotels_nearby,
+    hotels_for_selected_tour,
     hotel_detail_view,
 )
 from rezdy.get_hotelbeds_hotels import get_hotelbeds_hotels
@@ -49,6 +50,7 @@ urlpatterns = [
 
     path("api/venues/", venues),
     path("api/hotels/nearby/", hotels_nearby),
+    path("api/hotels/tour/", hotels_for_selected_tour),
     path("api/hotels/<str:hotel_code>/", hotel_detail_view),
     path("api/roadtrips/", roadtrips),
     path('api/route-polyline/', RoutePolylineView.as_view()),
