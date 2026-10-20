@@ -14,6 +14,7 @@ from rest_framework.authentication import TokenAuthentication
 
 from google.oauth2 import id_token as google_id_token
 from google.auth.transport import requests as google_requests
+from .recaptcha import verify_recaptcha
 
 
 # ---------------------------------------------------------------------------
@@ -84,6 +85,14 @@ class GoogleIdTokenLoginView(APIView):
     authentication_classes = []
 
     def post(self, request):
+        platform = request.data.get("platform")
+        if platform in {"android", "ios"} and not verify_recaptcha(
+            request.data.get("captcha_token"),
+            action="login",
+            platform=platform,
+        ):
+            return Response({"error": "Captcha verification failed"}, status=400)
+
         serializer = GoogleIdTokenLoginSerializer(
             data=request.data,
             context={"request": request, "adapter_class": GoogleIdTokenAdapter},

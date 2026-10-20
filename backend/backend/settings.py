@@ -182,6 +182,12 @@ ACCOUNT_EMAIL_VERIFICATION = 'mandatory'
 ACCOUNT_LOGIN_METHODS = {'email', 'username'}
 ACCOUNT_SIGNUP_FIELDS = ['email*', 'username*', 'password1*', 'password2*']
 
+# Recaptcha Android Key
+RECAPTCHA_ANDROID_KEY = os.environ["RECAPTCHA_ANDROID_KEY"]
+RECAPTCHA_IOS_KEY = os.environ.get("RECAPTCHA_IOS_KEY")
+GCP_PROJECT_ID = os.environ["GCP_PROJECT_ID"]
+GOOGLE_APPLICATION_CREDENTIALS = os.environ["GOOGLE_APPLICATION_CREDENTIALS"]
+
 #------ Need to move to .env file for security reasons. ------
 SOCIALACCOUNT_PROVIDERS = {
     'google': {
