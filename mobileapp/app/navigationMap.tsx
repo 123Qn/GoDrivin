@@ -442,7 +442,7 @@ export default function NavigationMap() {
           markerPrice: hotel.price == null ? '' : String(hotel.price),
           markerCurrency: hotel.currency ?? '',
           rateKey: hotel.rateKey ?? '',
-          roomName: hotel.roomName ?? '',
+          roomName: hotel.roomName?.trim() || 'Standard King (demo)',
         },
       });
     },

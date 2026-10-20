@@ -171,8 +171,7 @@ export default function HotelDetailScreen() {
         onPress={() => router.back()}
         style={{ flexDirection: 'row', alignItems: 'center', paddingHorizontal: 8 }}
       >
-        <Ionicons name="arrow-back" size={20} color="#fff" />
-        <Text style={{ color: '#fff', marginLeft: 4, fontWeight: '700' }}>Navigation</Text>
+        <Text style={{ color: '#fff', marginLeft: 4, fontWeight: '700' }}>Back</Text>
       </TouchableOpacity>
     ),
   };
@@ -275,6 +274,8 @@ export default function HotelDetailScreen() {
         address: hotel!.address
           ? formatHotelAddress(hotel!.address)
           : '', 
+        city: hotel!.city,
+        imageUrl: photos[0] ?? '', // Pass the hotel's first image to the booking screen
       },
     });
   }
@@ -434,7 +435,9 @@ export default function HotelDetailScreen() {
                       marginTop: 6,
                     }}
                   >
-                    {hotel.roomName ?? 'Standard King, 2 Adults\n(Demo room, not real availability)'}
+                    {hotel.roomName 
+                      ? `${hotel.roomName}${hotel.roomName === 'Standard King (demo)' ? ', 2 Adults' : ''}` 
+                      : 'No rooms available.'}
                   </Text>
 
                   <Text
