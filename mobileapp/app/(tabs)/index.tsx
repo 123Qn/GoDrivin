@@ -90,10 +90,10 @@ export default function HomeScreen() {
             Inspirational Self-Drive Journeys
           </Text>
           <TouchableOpacity
-            className="bg-[#F4B400] py-3 px-6 rounded-[20px]"
+            className="bg-[#FFBD00] py-3 px-6 rounded-[20px]"
             onPress={() => router.navigate('/(tabs)/adventure')}
           >
-            <Text className="font-gothic-bold text-[#222] text-[13px] tracking-[0.5px]">
+            <Text className="font-gothic-bold text-[#12365D] text-[13px] tracking-[0.5px]">
               START YOUR ROAD TRIP ADVENTURE
             </Text>
           </TouchableOpacity>

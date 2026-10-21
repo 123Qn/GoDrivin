@@ -93,22 +93,30 @@ export default function PaymentSuccessScreen() {
                 padding: 20,
             }}
         >
-            <Text style={{ fontSize: 24, fontWeight: 'bold' }}>
-                ✅ Payment successful
+
+            {/* White tick in green circle */}
+            <View className="w-12 h-12 bg-[#02cf02] rounded-full items-center justify-center">
+                <Text className="text-[20px] text-[#FFFFFF]">✔</Text>
+            </View>
+
+            
+            <Text className="font-gothic-bold text-[24px] text-[#12365D] mt-2.5">
+                Payment successful!
             </Text>
 
-            <Text style={{ marginTop: 10 }}>
+
+            <Text className="font-gothic text-[14px] text-[#12365D] mt-5">
                 Thank you for your payment.
             </Text>
 
             {!!order_number && (
-                <Text style={{ marginTop: 10, fontWeight: 'bold' }}>
+                <Text className="font-gothic-bold  text-[#12365D] mt-2.5">
                     Booking reference: {order_number}
                 </Text>
             )}
 
             {/* ADDED */}
-            <Text style={{ marginTop: 10, textAlign: 'center' }}>
+            <Text className="font-gothic text-[14px] text-[#12365D] text-center mt-5">
                 {emailStatus}
             </Text>
 

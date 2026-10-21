@@ -603,7 +603,7 @@ export default function Map() {
             right: 20,
             height: 52,
             borderRadius: 26,
-            backgroundColor: '#F4B400',
+            backgroundColor: '#FFBD00',
             justifyContent: 'center',
             alignItems: 'center',
             elevation: 5,
