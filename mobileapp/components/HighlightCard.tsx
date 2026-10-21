@@ -2,7 +2,7 @@ import { View, Text, ImageBackground, TouchableOpacity, ImageSourcePropType } fr
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 
 const NAVY = '#12365D';
-const YELLOW = '#F4B400';
+const YELLOW = '#FFBD00';
 
 export type Highlight = {
   title: string;
