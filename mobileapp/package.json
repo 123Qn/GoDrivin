@@ -12,6 +12,7 @@
     "ios": "expo run:ios",
     "web": "expo start --web",
     "lint": "expo lint",
+    "test:nav": "node --experimental-strip-types --test tests/*.test.mjs",
     "postinstall": "node ./scripts/patch-navigation-sdk-price-pins.js"
   },
   "dependencies": {
