@@ -1,6 +1,7 @@
 from unittest.mock import patch
 
 from django.test import TestCase, SimpleTestCase, override_settings
+from django.test import SimpleTestCase, override_settings
 
 from .tour_hotels import coordinate, distance_to_tour_km, hotels_for_tour, parse_points
 

@@ -5,6 +5,7 @@ charset-normalizer==3.5.1
 cryptography==50.0.1
 dj-rest-auth==7.2.0
 Django==6.1
+google-cloud-recaptcha-enterprise==1.34.0
 django-allauth==65.19.1
 django-cors-headers==4.9.0
 djangorestframework==3.18.0

@@ -176,6 +176,7 @@ def create_checkout_session(request):
                 status=400,
             )
 
+
         price = price.quantize(Decimal("0.01"))
         currency = "AUD"
         rate_key = ""

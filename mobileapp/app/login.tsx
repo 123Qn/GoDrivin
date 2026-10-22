@@ -9,6 +9,7 @@ import { GoogleSignin, statusCodes } from '@react-native-google-signin/google-si
 import { useAuth, type UserInfo } from '../context/AuthContext';
 import { AUTH_GOOGLE_IDTOKEN_URL } from '@/lib/apiconfig';
 import { GOOGLE_WEB_CLIENT_ID } from '@/lib/googleAuthConfig';
+import { getCaptchaToken } from '@/lib/Recaptcha';
 
 WebBrowser.maybeCompleteAuthSession();
 
@@ -21,16 +22,34 @@ function isSafeRedirect(value: unknown): value is string {
 }
 
 /** Exchange a Google ID token for our Django session token. Returns null on failure. */
-async function exchangeGoogleToken(idToken: string): Promise<string | null> {
+async function exchangeGoogleToken(
+  idToken: string,
+  captchaToken?: string,
+): Promise<string | null> {
   try {
     const res = await fetch(AUTH_GOOGLE_IDTOKEN_URL, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ id_token: idToken }),
+      body: JSON.stringify({
+        id_token: idToken,
+        ...(captchaToken ? { captcha_token: captchaToken } : {}),
+        platform: Platform.OS,
+      }),
     });
-    const data = await res.json();
-    return res.ok ? data.key ?? data.access_token ?? null : null;
-  } catch {
+    const data = await res.json().catch(() => null);
+    if (!res.ok) {
+      console.error(
+        'Google login endpoint rejected the request:',
+        res.status,
+        data?.error ?? data,
+      );
+      return null;
+    }
+    const token = data?.key ?? data?.access_token ?? null;
+    if (!token) console.error('Google login endpoint response did not include an auth token.');
+    return token;
+  } catch (error) {
+    console.error('Could not reach the Google login endpoint:', error);
     return null;
   }
 }
@@ -63,8 +82,12 @@ const leaveLogin = useCallback(() => {
   };
 
   /** Shared by web + native: verify with our backend, then save user + token. */
-  const completeLogin = async (idToken: string, user?: UserInfo) => {
-    const token = await exchangeGoogleToken(idToken);
+  const completeLogin = async (
+    idToken: string,
+    user?: UserInfo,
+    captchaToken?: string,
+  ) => {
+    const token = await exchangeGoogleToken(idToken, captchaToken);
     if (!token) {
       // Backend rejected it: sign out of Google so the user can pick an account again.
       if (!isWeb) await GoogleSignin.signOut().catch(() => { });
@@ -96,8 +119,17 @@ const leaveLogin = useCallback(() => {
   const nativeLogin = async () => {
     if (!GoogleSignin) return fail('Configuration error', 'Rebuild the app (npx expo run:android).');
     setBusy(true);
+    let phase = 'reCAPTCHA';
     try {
+      const captchaToken =
+        Platform.OS === 'android' || Platform.OS === 'ios'
+          ? await getCaptchaToken(Platform.OS)
+          : undefined;
+
+      phase = 'Google Play Services';
       await GoogleSignin.hasPlayServices();
+
+      phase = 'Google sign-in';
       const result: any = await GoogleSignin.signIn();
       if (result?.type === 'cancelled') return setBusy(false);
 
@@ -105,15 +137,18 @@ const leaveLogin = useCallback(() => {
       const { idToken } = await GoogleSignin.getTokens();
       if (!idToken) return fail('Login error', 'Could not get a token from Google.');
 
+      phase = 'Backend authentication';
       await completeLogin(
         idToken,
         u ? { name: u.name ?? null, email: u.email ?? null, photo: u.photo ?? null } : undefined,
+        captchaToken,
       );
     } catch (e: any) {
       if (e?.code === statusCodes.SIGN_IN_CANCELLED) return setBusy(false);
       if (e?.code === statusCodes.PLAY_SERVICES_NOT_AVAILABLE) {
         return fail('Login error', 'Google Play Services is not available on this device.');
       }
+      console.error(`${phase} failed:`, e);
       fail('Login error', 'Something went wrong. Please try again.');
     }
   };
@@ -173,4 +208,3 @@ const leaveLogin = useCallback(() => {
     </ImageBackground>
   );
 }
-

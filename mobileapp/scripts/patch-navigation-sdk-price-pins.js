@@ -117,7 +117,7 @@ function patchNavigationSdkPricePins(projectRoot = process.cwd()) {
     pointer.lineTo(width / 2.0f + 5 * density, bubbleHeight - density);
     pointer.lineTo(width / 2.0f, bubbleHeight + pointerHeight);
     pointer.close();
-    canvas.drawPath(pointer, background);
+    canvas.drawPath(pointer, yellow);
 
     Paint foreground = new Paint(Paint.ANTI_ALIAS_FLAG);
     foreground.setColor(booked ? yellowColor : navyColor);
