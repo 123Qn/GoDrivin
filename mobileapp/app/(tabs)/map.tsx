@@ -331,6 +331,7 @@ export default function Map() {
 
 
 
+
   // Back button to Adventure detail, with the original stageId/label
   function handleBackToAdventure() {
     router.navigate({
