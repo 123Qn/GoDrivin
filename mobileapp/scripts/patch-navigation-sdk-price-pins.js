@@ -2,11 +2,11 @@
  * GoDrivin Android marker renderer for Hotelbeds accommodation.
  *
  * The existing overview and navigation screens both send:
- *   godrivin-hotel-price://AUD:230
+ *   godrivin-hotel-price://AUD:230 (renders as $230)
  *   godrivin-hotel-price://NA
  *
  * This patch converts those identifiers into a native Android Bitmap with
- * the GoDrivin yellow/navy palette, a HOUSE icon and an actual rate (or N/A).
+ * the GoDrivin yellow/navy palette, a SMALL HOUSE icon and $ rate (or N/A).
  * It supports an SDK not yet patched AND upgrading the previous HOTEL/price
  * renderer already installed in node_modules.
  */
@@ -65,75 +65,69 @@ function patchNavigationSdkPricePins(projectRoot = process.cwd()) {
     float density = activity != null
         ? activity.getResources().getDisplayMetrics().density : 1.0f;
 
-    String rateText = "N/A";
+    String rateText = "–";
     if (rate != null && !rate.isEmpty() && !"NA".equalsIgnoreCase(rate)) {
       int separator = rate.indexOf(':');
       if (separator > 0) {
         String currency = rate.substring(0, separator).replaceAll("[^A-Za-z]", "")
             .toUpperCase(java.util.Locale.ROOT);
         String amount = rate.substring(separator + 1).replaceAll("[^0-9]", "");
-        if (!amount.isEmpty()) rateText = currency.isEmpty() ? amount : currency + " " + amount;
+        // Dollar sign only for genuine dollar-denominated prices. Currency stays
+        // available in the hotel's detail screen for clarity.
+        if (!amount.isEmpty() && ("AUD".equals(currency) || "USD".equals(currency)
+            || "NZD".equals(currency) || "CAD".equals(currency))) {
+          rateText = "$" + amount;
+        }
       }
     }
 
+    // Compact 34dp bubble + 6dp pointer (previously 56dp + 10dp).
     Paint textPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
-    textPaint.setColor(Color.rgb(18, 54, 93));    // GoDrivin navy #12365D
+    textPaint.setColor(Color.rgb(18, 54, 93));
     textPaint.setTextAlign(Paint.Align.CENTER);
     textPaint.setTypeface(Typeface.create(Typeface.DEFAULT, Typeface.BOLD));
-    textPaint.setTextSize((rateText.length() > 11 ? 13.0f : 15.0f) * density);
+    textPaint.setTextSize(12.0f * density);
 
-    // Fit longer currency/rate strings while leaving fixed space for the house.
-    float widthDp = Math.min(220.0f,
-        Math.max(118.0f, textPaint.measureText(rateText) / density + 68.0f));
-    float bubbleHeightDp = 56.0f;
-    float pointerHeightDp = 10.0f;
+    float widthDp = Math.min(102.0f,
+        Math.max(72.0f, textPaint.measureText(rateText) / density + 39.0f));
     int width = Math.max(1, Math.round(widthDp * density));
-    int bubbleHeight = Math.max(1, Math.round(bubbleHeightDp * density));
-    int pointerHeight = Math.max(1, Math.round(pointerHeightDp * density));
+    int bubbleHeight = Math.max(1, Math.round(34.0f * density));
+    int pointerHeight = Math.max(1, Math.round(6.0f * density));
     Bitmap bitmap = Bitmap.createBitmap(
         width, bubbleHeight + pointerHeight, Bitmap.Config.ARGB_8888);
     Canvas canvas = new Canvas(bitmap);
 
     Paint yellow = new Paint(Paint.ANTI_ALIAS_FLAG);
-    yellow.setColor(Color.rgb(255, 189, 0));      // GoDrivin yellow #FFBD00
+    yellow.setColor(Color.rgb(255, 189, 0)); // GoDrivin yellow
     RectF bubble = new RectF(0, 0, width, bubbleHeight);
-    float corner = 13.0f * density;
-    canvas.drawRoundRect(bubble, corner, corner, yellow);
+    canvas.drawRoundRect(bubble, 8.0f * density, 8.0f * density, yellow);
 
     Path pointer = new Path();
     float centreX = width / 2.0f;
-    pointer.moveTo(centreX - 8.0f * density, bubbleHeight - 1.0f * density);
-    pointer.lineTo(centreX + 8.0f * density, bubbleHeight - 1.0f * density);
+    pointer.moveTo(centreX - 5.0f * density, bubbleHeight - 1.0f * density);
+    pointer.lineTo(centreX + 5.0f * density, bubbleHeight - 1.0f * density);
     pointer.lineTo(centreX, bubbleHeight + pointerHeight);
     pointer.close();
     canvas.drawPath(pointer, yellow);
 
     Paint navy = new Paint(Paint.ANTI_ALIAS_FLAG);
-    navy.setColor(Color.rgb(18, 54, 93));         // GoDrivin navy #12365D
-
-    // Draw an actual vector HOUSE rather than the text "HOTEL" or a font glyph.
-    // Coordinates are in dp and scaled to each Android device's pixel density.
+    navy.setColor(Color.rgb(18, 54, 93)); // GoDrivin navy
     Path roof = new Path();
-    roof.moveTo(12.0f * density, 27.0f * density);
-    roof.lineTo(27.0f * density, 13.0f * density);
-    roof.lineTo(42.0f * density, 27.0f * density);
+    roof.moveTo(7.0f * density, 17.0f * density);
+    roof.lineTo(16.0f * density, 8.0f * density);
+    roof.lineTo(25.0f * density, 17.0f * density);
     roof.close();
     canvas.drawPath(roof, navy);
-    canvas.drawRoundRect(
-        new RectF(17.0f * density, 26.0f * density,
-            37.0f * density, 43.0f * density),
+    canvas.drawRoundRect(new RectF(10.0f * density, 16.0f * density,
+        22.0f * density, 27.0f * density),
         1.0f * density, 1.0f * density, navy);
-    // Negative-space doorway matches the yellow background.
-    canvas.drawRect(
-        24.0f * density, 32.0f * density,
-        30.0f * density, 43.0f * density, yellow);
+    canvas.drawRect(14.0f * density, 21.0f * density,
+        18.0f * density, 27.0f * density, yellow);
 
-    // Centre the real Hotelbeds rate in the area to the right of the house.
-    float rateCentreX = (50.0f * density + width) / 2.0f;
+    float labelCentreX = (31.0f * density + width) / 2.0f;
     Paint.FontMetrics fm = textPaint.getFontMetrics();
-    float rateCentreY = bubbleHeight / 2.0f;
-    float baseline = rateCentreY - (fm.ascent + fm.descent) / 2.0f;
-    canvas.drawText(rateText, rateCentreX, baseline, textPaint);
+    float baseline = bubbleHeight / 2.0f - (fm.ascent + fm.descent) / 2.0f;
+    canvas.drawText(rateText, labelCentreX, baseline, textPaint);
     return bitmap;
   }
   ${END}
@@ -184,7 +178,7 @@ function patchNavigationSdkPricePins(projectRoot = process.cwd()) {
   }
 
   fs.writeFileSync(target, source, 'utf8');
-  console.log('[GoDrivin] Android hotel markers now use GoDrivin house icon + rate.');
+  console.log('[GoDrivin] Android markers: compact GoDrivin house + dollar rate.');
 }
 
 if (require.main === module) {
