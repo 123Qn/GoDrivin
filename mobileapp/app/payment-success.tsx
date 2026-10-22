@@ -93,27 +93,42 @@ export default function PaymentSuccessScreen() {
                 padding: 20,
             }}
         >
-            <Text style={{ fontSize: 24, fontWeight: 'bold' }}>
-                Payment successful
+
+            {/* White tick in green circle */}
+            <View className="w-12 h-12 bg-[#02cf02] rounded-full items-center justify-center">
+                <Text className="text-[20px] text-[#FFFFFF]">✔</Text>
+            </View>
+
+            
+            <Text className="font-gothic-bold text-[24px] text-[#12365D] mt-2.5">
+                Payment successful!
             </Text>
 
-            <Text style={{ marginTop: 10 }}>
+
+            <Text className="font-gothic text-[14px] text-[#12365D] mt-5">
                 Thank you for your payment.
             </Text>
 
             {!!order_number && (
-                <Text style={{ marginTop: 10, fontWeight: 'bold' }}>
+                <Text className="font-gothic-bold  text-[#12365D] mt-2.5">
                     Booking reference: {order_number}
                 </Text>
             )}
 
+
             {/* ADDED */}
-            <Text style={{ marginTop: 10, textAlign: 'center' }}>
+            <Text className="font-gothic text-[14px] text-[#12365D] text-center mt-5">
                 {emailStatus}
             </Text>
 
+            {!!order_number && (
+                <Text className="font-gothic text-[14px] text-[#12365D] text-center mt-5">
+                    Your booking info is also available on your profile page.
+                </Text>
+            )}
+
             <TouchableOpacity
-                className="self-start self-center bg-[#FFBD00] py-3 px-6 rounded-[20px]"
+                className="self-start self-center bg-[#FFBD00] my-3 py-3 px-6 rounded-[20px]"
                 onPress={() => router.dismissTo('/navigationMap')}
             >
                 <Text className="font-gothic-bold text-[#12365D] text-[16px] tracking-[0.5px]">Return to Map</Text>

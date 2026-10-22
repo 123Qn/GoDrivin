@@ -18,12 +18,13 @@ export default function StripePaymentScreen() {
     const router = useRouter();
 
     const {
-        hotelCode, hotelName, address, roomName, checkIn, checkOut, price, currency,
+        hotelCode, hotelName, address, city, roomName, checkIn, checkOut, price, currency,
         firstName, lastName, userAddress, email, phone,
     } = useLocalSearchParams<{
         hotelCode?: string;
         hotelName?: string;
         address?: string;
+        city?: string;
         roomName?: string;
         checkIn?: string;
         checkOut?: string;
@@ -119,7 +120,7 @@ export default function StripePaymentScreen() {
                     </Text>
                     {!!address && (
                         <Text className="self-center font-gothic text-[#64748b] text-center mt-1">
-                            {address}
+                            {[address, city].filter(Boolean).join(', ')}
                         </Text>
                     )}
                     {!!roomName && (

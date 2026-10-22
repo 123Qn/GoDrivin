@@ -1,6 +1,13 @@
 import { API_BASE_URL } from '@/lib/apiconfig';
 import type { GpsPoint } from './hotelGeo';
 
+/** Django DecimalField may be JSON-encoded as a string. Always normalise at the API boundary. */
+export function normalisePrice(value: unknown): number | null {
+  if (value === null || value === undefined || String(value).trim() === '') return null;
+  const amount = Number(value);
+  return Number.isFinite(amount) && amount > 0 ? amount : null;
+}
+
 export type HotelMapItem = GpsPoint & {
   code: string;
   name: string;
@@ -53,7 +60,14 @@ export async function getTourHotels(
     const body = await response.json().catch(() => ({}));
     throw new Error(body.error ?? `Hotel search failed (${response.status})`);
   }
-  return response.json();
+  const data: TourHotelsResponse = await response.json();
+  return {
+    ...data,
+    hotels: (data.hotels ?? []).map((hotel) => ({
+      ...hotel,
+      price: normalisePrice(hotel.price),
+    })),
+  };
 }
 
 export async function getHotelDetail(code: string): Promise<HotelDetail> {
@@ -62,5 +76,6 @@ export async function getHotelDetail(code: string): Promise<HotelDetail> {
     const body = await response.json().catch(() => ({}));
     throw new Error(body.error ?? `Could not load hotel (${response.status})`);
   }
-  return response.json();
+  const data: HotelDetail = await response.json();
+  return { ...data, price: normalisePrice(data.price) };
 }

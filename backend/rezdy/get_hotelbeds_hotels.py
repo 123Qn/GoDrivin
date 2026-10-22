@@ -1,7 +1,3 @@
-#
-#
-# THIS FILE NEEDS TO BE MOVED 
-
 from rezdy.models import (
     Hotel, 
     HotelPhone, 
@@ -27,13 +23,13 @@ from django.http import JsonResponse
 from rest_framework.views import APIView
 from rest_framework.response import Response
 
+import time
+
 
 def get_hotelbeds_hotels(request):
     if request.method != "GET":
         return JsonResponse(
-            {
-                "error": "Only GET requests are allowed"
-            },
+            {"error": "Only GET requests are allowed"},
             status=405
         )
 
@@ -42,48 +38,78 @@ def get_hotelbeds_hotels(request):
     api_key = os.environ["HOTELBEDS_API_KEY"]
     secret = os.environ["HOTELBEDS_SECRET"]
 
-    headers = {
-        "Api-Key": api_key, 
-        "X-Signature": generate_signature(api_key, secret),
-        "Accept": "application/json",
-        "Accept-Encoding": "gzip",
-    }
+    # Destinations to retrieve
+    destinations = ["SYD", "SC9", "AU1"] # SC9: South Coast - NSW, AU1: Byron Bay & North Coast - NSW
 
-    params = {
-        "fields": "all",
-        "language": "ENG",
-        "from": 1,
-        "to": 1000,
-        "destinationCode": "SYD",
-    }
+    all_hotels = []
+    total_stored = 0
 
-    response = requests.get(
-        url,
-        headers=headers,
-        params=params
-    )
+    for destination_code in destinations:
+        headers = {
+            "Api-Key": api_key,
+            "X-Signature": generate_signature(api_key, secret),
+            "Accept": "application/json",
+            "Accept-Encoding": "gzip",
+        }
 
-    if response.status_code != 200:
-        try:
-            return JsonResponse(response.json(), status=response.status_code)
-        except ValueError:
+        params = {
+            "fields": "all",
+            "language": "ENG",
+            "from": 1,
+            "to": 1000,
+            "destinationCode": destination_code,
+        }
+
+        start_time = time.perf_counter()
+
+        response = requests.get(
+            url,
+            headers=headers,
+            params=params,
+            timeout=60
+        )
+
+        if response.status_code != 200:
+            try:
+                error_data = response.json()
+            except ValueError:
+                error_data = {"error": response.text}
+
             return JsonResponse(
                 {
-                    "error": response.text
+                    "destinationCode": destination_code,
+                    "details": error_data
                 },
                 status=response.status_code
             )
 
-    data = response.json()
+        data = response.json()
 
-    # Store hotel data in database
-    count = save_hotels(data)
-    print(f"{count} new hotels were stored in the database.")
+        json_time = time.perf_counter() - start_time
+        print(f"JSON parsing: {json_time:.2f} seconds")
+        start_time = time.perf_counter()
 
+        # Store hotels for this destination in database
+        count = save_hotels(data)
+        total_stored += count
 
-    return JsonResponse(
-        data,
-        status=response.status_code,
-        json_dumps_params={"indent": 2}
-    )
+        # print(
+        #     f"{destination_code}: {count} new hotels "
+        #     f"were stored in the database."
+        # )
+
+        # Combine hotel results from both destinations
+        all_hotels.extend(data.get("hotels", []))
+
+        database_time = time.perf_counter() - start_time
+        print(f"Database import: {database_time:.2f} seconds")
+        print(f"New hotels stored: {count}")
+
+    print(f"Total new hotels stored: {total_stored}")
+
+    return JsonResponse({
+        "message": "Hotel import completed",
+        "totalStored": total_stored
+    })
+
 

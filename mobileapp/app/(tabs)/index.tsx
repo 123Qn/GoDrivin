@@ -5,11 +5,14 @@ import { useFonts } from 'expo-font';
 import { router } from 'expo-router';
 import HighlightCard from '@/components/HighlightCard';
 import { fetchRoadTrips, slugifyRegionName, type RoadTrip } from '@/services/adventureStages';
+import { tripCoverImage } from '@/lib/tripImages';
 
 const ADVENTURE_DETAIL_PATH = '/adventureDetail'; // route of the AdventureDetail screen
 const STAGE_ID_SA = 4;
 const STAGE_ID_NSW = 5;
 const MAX_HIGHLIGHTS = 5;
+
+const tripImage = (t: RoadTrip) => tripCoverImage(slugifyRegionName(t.region));
 
 type Poi = RoadTrip['pointsOfInterest'][number];
 
@@ -46,17 +49,23 @@ export default function HomeScreen() {
 
   // Highlights = trips with the most stops first.
   useEffect(() => {
-    fetchRoadTrips()
-      .then((all) => {
-        const sorted = [...all].sort((a, b) => b.pointsOfInterest.length - a.pointsOfInterest.length);
-        sorted.length ? setTrips(sorted.slice(0, MAX_HIGHLIGHTS)) : setError('No road trips found');
-      })
-      .catch((e) => setError(e instanceof Error ? e.message : String(e)));
+    // The backend only returns trips when it gets a selectedRegionId, so ask for each region
+    Promise.all(
+      ['blue-mountains', 'south-coast', 'north-coast'].map((id) =>
+        fetch(`${process.env.EXPO_PUBLIC_API_URL}/api/roadtrips/?selectedRegionId=${id}`)
+          .then((r) => r.json() as Promise<RoadTrip[]>)
+          .then((list) => list.map((t) => ({ ...t, regionId: id }))) // remember which region id it came from
+          .catch(() => [] as RoadTrip[])
+      )
+    ).then((lists) => {
+      const sorted = lists.flat().sort((a, b) => b.pointsOfInterest.length - a.pointsOfInterest.length);
+      sorted.length ? setTrips(sorted.slice(0, MAX_HIGHLIGHTS)) : setError('No road trips found');
+    });
   }, []);
   const openTrip = (t: RoadTrip) =>
     router.push({
       pathname: ADVENTURE_DETAIL_PATH as any,
-      params: { stageId: String(stageFor(t)), regionId: slugifyRegionName(t.region), label: t.region },
+      params: { stageId: String(stageFor(t)), regionId: (t as any).regionId ?? slugifyRegionName(t.region), label: t.region },
     });
 
   if (!fontsLoaded) {
@@ -81,15 +90,17 @@ export default function HomeScreen() {
             Inspirational Self-Drive Journeys
           </Text>
           <TouchableOpacity
-            className="bg-[#F4B400] py-3 px-6 rounded-[20px]"
+            className="bg-[#FFBD00] py-3 px-6 rounded-[20px]"
             onPress={() => router.navigate('/(tabs)/adventure')}
           >
-            <Text className="font-gothic-bold text-[#222] text-[13px] tracking-[0.5px]">
+            <Text className="font-gothic-bold text-[#12365D] text-[13px] tracking-[0.5px]">
               START YOUR ROAD TRIP ADVENTURE
             </Text>
           </TouchableOpacity>
         </View>
       </ImageBackground>
+
+
 
       <View className="flex-1 pt-5 pb-4 items-center">
         <Text className="font-gothic-bold text-[20px] text-[#12365D] mb-6 px-5">Highlighted Drives</Text>
@@ -115,7 +126,7 @@ export default function HomeScreen() {
                       title: t.name,
                       region: t.region,
                       description: shortDescription(t),
-                      image: require('@/assets/images/hero.png'),
+                      image: tripImage(t),
                       stopCount: t.pointsOfInterest.length,
                       distanceKm: tripKm(t),
                     }}

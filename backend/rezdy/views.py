@@ -372,9 +372,26 @@ def hotel_detail_view(request, hotel_code):
         return JsonResponse({'error': str(exc)}, status=404)
 
 
-# return all the venues in the ParticipatingVenue table as JSON
+# return roadtrips from the database to the frontend
 def roadtrips(request):
-    roadtrips = RoadTrip.objects.all()
+    roadtripName = "testName"
+
+    selectedRegionId = request.GET.get("selectedRegionId")
+    
+    if selectedRegionId == "blue-mountains":
+        roadtripName = "Blue Mountains Scenic Drive"
+    elif selectedRegionId == "south-coast":
+        roadtripName = "Fitzroy Falls Scenic Drive"
+    elif selectedRegionId == "north-coast":
+        roadtripName = "Ballina Coast"
+    else:
+        print("Unable to get selectedRegionId from frontend.")
+
+    roadtrips = (
+        RoadTrip.objects
+        .filter(name=roadtripName)
+        .prefetch_related("roadtrip_POIs")
+    )
 
     data = [
         {

@@ -15,6 +15,13 @@ class Hotel(models.Model):
     description = models.TextField(blank=True)
     description_language_code = models.CharField(max_length=10, blank=True)
 
+    # These three are for demo data. The API call that returns the real price and stars is
+    #    based on live hotel availablility, which is a problem when doing live 
+    #    demonstrations. (No available rooms = no data returned)
+    price  = models.DecimalField(max_digits=10, decimal_places=2, null=True, blank=True)
+    halfStars = models.IntegerField(null=True, blank=True)
+    fullStars = models.IntegerField(null=True, blank=True)
+
     s2c = models.CharField(max_length=10, blank=True, help_text="e.g. '4*'")
     accommodation_type_code = models.CharField(max_length=20, blank=True)
     category_code = models.CharField(max_length=20, blank=True)

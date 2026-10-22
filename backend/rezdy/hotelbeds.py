@@ -13,6 +13,7 @@ from datetime import date, timedelta
 from typing import Any
 
 import requests
+import math
 
 from .models import ParticipatingVenue
 
@@ -42,19 +43,57 @@ def configured() -> bool:
     return bool(HOTELBEDS_API_KEY and HOTELBEDS_SECRET)
 
 
-def _lowest_rate(hotel: dict[str, Any]) -> tuple[float | None, str | None, str | None, str | None]:
-    best: tuple[float, str | None, str | None, str | None] | None = None
+def _lowest_rate(
+    hotel: dict[str, Any]
+) -> tuple[float | None, str | None, str | None, str | None]:
+
+    best = None
+
+    is_test_api = (
+        HOTELBEDS_BASE_URL.rstrip("/")
+        == "https://api.test.hotelbeds.com"
+    )
+
     for room in hotel.get("rooms", []) or []:
         for rate in room.get("rates", []) or []:
-            raw = rate.get("sellingRate") or rate.get("net")
+
+            raw = rate.get("sellingRate")
+
+            if raw is None:
+                raw = rate.get("net")
+
             try:
                 price = float(raw)
             except (TypeError, ValueError):
                 continue
-            candidate = (price, rate.get("rateKey"), rate.get("rateType"), room.get("name"))
+
+            # Reject invalid amounts
+            if not math.isfinite(price) or price <= 0:
+                continue
+
+            # Sanity limit for test data only
+            if is_test_api and price > 10000:
+                print(
+                    f"Skipping extreme test rate: "
+                    f"hotel={hotel.get('name')}, "
+                    f"room={room.get('name')}, "
+                    f"price={price}"
+                )
+                continue
+
+            candidate = (
+                price,
+                rate.get("rateKey"),
+                rate.get("rateType"),
+                room.get("name"),
+            )
+
             if best is None or candidate[0] < best[0]:
                 best = candidate
-    return best if best is not None else (None, None, None, None)
+
+    return best if best is not None else (
+        None, None, None, None
+    )
 
 def _normalise_hotel(
     hotel: dict[str, Any], check_in: str, check_out: str, currency: str | None = None
@@ -190,14 +229,45 @@ def nearby_hotels(
     hotels = hotel_block.get("hotels", []) or []
     currency = hotel_block.get("currency")
 
-    result = []
+    result = []  
+
     for hotel in hotels[:25]:
         try:
-            result.append(_normalise_hotel(hotel, check_in, check_out, currency))
+            debug_hotel_rates(
+                hotel, check_in, check_out, currency
+            )
+
+            result.append(
+                _normalise_hotel(hotel, check_in, check_out, currency)
+            )
         except (TypeError, ValueError):
             continue
 
     return result + _local_hotels() if TEST_MODE else result
+
+def debug_hotel_rates(hotel, check_in, check_out, currency):
+    if "Quality Hotel Ballina" not in hotel.get("name", ""):
+        return
+
+    print("\n=== HOTELBEDS DEBUG ===")
+    print("Hotel:", hotel.get("name"))
+    print("Code:", hotel.get("code"))
+    print("Dates:", check_in, "to", check_out)
+    print("Currency:", hotel.get("currency") or currency)
+
+    for room in hotel.get("rooms", []):
+        print("Room:", room.get("name"))
+
+        for rate in room.get("rates", []):
+            print({
+                "net": rate.get("net"),
+                "sellingRate": rate.get("sellingRate"),
+                "rateType": rate.get("rateType"),
+                "hotelMandatory": rate.get("hotelMandatory"),
+                "adults": rate.get("adults"),
+            })
+
+    print("=======================\n")
 
 
 MAX_HOTEL_IMAGES = 10
@@ -231,6 +301,12 @@ def hotel_detail(
     if not hotels:
         raise LookupError("Hotel is not available for the selected dates")
     available = hotels[0]
+    debug_hotel_rates(
+        available,
+        check_in,
+        check_out,
+        availability_block.get("currency")
+    )
     price, rate_key, rate_type, room_name = _lowest_rate(available)
     content_response = requests.get(
         f"{HOTELBEDS_BASE_URL}/hotel-content-api/1.0/hotels",

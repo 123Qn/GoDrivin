@@ -5,6 +5,9 @@ import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { request, PERMISSIONS, RESULTS } from 'react-native-permissions';
 import { Snackbar } from 'react-native-snackbar';
 import { getTourHotels, type HotelMapItem } from '@/services/hotelApi';
+import { getTourActivities, type DbActivity } from '@/services/activityApi';
+import { getBookedHotelStates, type BookedHotelState } from '@/services/bookedHotels';
+import { useAuth } from '@/context/AuthContext';
 import { useHotelMarkers } from '@/hooks/useHotelMarkers';
 import { hotelMarkerId } from '@/services/hotelMarkers';
 import { MAP_THEME } from '@/constants/mapTheme';
@@ -37,12 +40,14 @@ type NavigationPhase = 'initializing' | 'waiting-gps' | 'routing' | 'navigating'
 
 export default function NavigationMap() {
   const router = useRouter();
-  const { points, tripName, hotelRadius: radiusParam, showHotels: showParam, initialGpsMode } =
+  const { points, tripName, hotelRadius: radiusParam, showHotels: showParam, showActivities: activitiesParam, initialGpsMode } =
     useLocalSearchParams<{ points?: string; tripName?: string; hotelRadius?: string;
-      showHotels?: string; initialGpsMode?: GpsMode }>();
+      showHotels?: string; showActivities?: string; initialGpsMode?: GpsMode }>();
   const hotelRadius: HotelRadius = HOTEL_RADII.includes(Number(radiusParam) as HotelRadius)
     ? Number(radiusParam) as HotelRadius : DEFAULT_HOTEL_RADIUS;
   const showHotels = showParam !== 'false';
+  const showActivities = activitiesParam !== 'false';
+  const { userInfo } = useAuth();
 
 
   const [navigationViewController, setNavigationViewController] =
@@ -52,6 +57,8 @@ export default function NavigationMap() {
   const [hasLocation, setHasLocation] = useState(false);
   const [isNavigationInitialized, setIsNavigationInitialized] = useState(false);
   const [allTourHotels, setAllTourHotels] = useState<HotelMapItem[]>([]);
+  const [allTourActivities, setAllTourActivities] = useState<DbActivity[]>([]);
+  const [bookedHotels, setBookedHotels] = useState<BookedHotelState>({});
   const [gpsLocation, setGpsLocation] = useState<GpsPoint | null>(null);
   const [hotelMessage, setHotelMessage] = useState('');
   const [simulationStarted, setSimulationStarted] = useState(false);
@@ -82,6 +89,14 @@ export default function NavigationMap() {
   const hotels = useMemo(() =>
     withinHotelRadius(allTourHotels, gpsLocation, hotelRadius, showHotels),
     [allTourHotels, gpsLocation, hotelRadius, showHotels]);
+
+  const activities = useMemo(() =>
+    withinHotelRadius(allTourActivities, gpsLocation, hotelRadius, showActivities),
+    [allTourActivities, gpsLocation, hotelRadius, showActivities]);
+
+  const activityByMarkerId = useMemo(() => new Map(
+    activities.map(activity => [`activity-${activity.id}`, activity])
+  ), [activities]);
 
   const hotelByMarkerId = useMemo(() => {
     const byMarker = new Map<string, HotelMapItem>();
@@ -332,16 +347,43 @@ export default function NavigationMap() {
     return () => { active = false; };
   }, [selectedPoints]);
 
+  // Query the DB only when the selected tour changes; movement is filtered locally.
+  useEffect(() => {
+    let active = true;
+    if (!selectedPoints.length) { setAllTourActivities([]); return; }
+    getTourActivities(selectedPoints)
+      .then(items => { if (active) setAllTourActivities(items); })
+      .catch(error => {
+        if (active) setAllTourActivities([]);
+        console.warn('Activity database unavailable', error);
+      });
+    return () => { active = false; };
+  }, [selectedPoints]);
+
+  useFocusEffect(useCallback(() => {
+    let active = true;
+    getBookedHotelStates(userInfo?.email)
+      .then((states) => { if (active) setBookedHotels(states); })
+      .catch((error) => {
+        console.warn('Booked hotel status lookup failed', error);
+        if (active) setBookedHotels({});
+      });
+    return () => { active = false; };
+  }, [userInfo?.email]));
+
   useHotelMarkers({
     controller: mapViewController,
     ready: mapReady,
     hotels,
+    activities,
+    bookedHotels,
   });
 
-  const openHotel = useCallback(
+  const openMapItem = useCallback(
     async (marker: { id: string }) => {
       const hotel = hotelByMarkerId.get(marker.id);
-      if (!hotel) return;
+      const activity = activityByMarkerId.get(marker.id);
+      if (!hotel && !activity) return;
 
       pausedForHotel.current = true;
       try {
@@ -354,6 +396,17 @@ export default function NavigationMap() {
         console.warn('Could not pause navigation before opening hotel:', error);
       }
 
+      if (activity) {
+        router.push({ pathname: '/activityDetail', params: {
+          name: activity.name,
+          description: activity.description,
+          price: activity.price == null ? '' : String(activity.price),
+          currency: activity.currency,
+          address: [activity.address, activity.city].filter(Boolean).join(', '),
+        } });
+        return;
+      }
+      if (!hotel) return;
       router.push({
         pathname: '/hotelDetail',
         params: {
@@ -371,7 +424,7 @@ export default function NavigationMap() {
         },
       });
     },
-    [hotelByMarkerId, navigationController, router, gpsMode, simulationPaused, simulationStarted],
+    [hotelByMarkerId, activityByMarkerId, navigationController, router, gpsMode, simulationPaused, simulationStarted],
   );
 
   // Returning from hotel/product flow resumes the same route instead of building a
@@ -468,8 +521,8 @@ export default function NavigationMap() {
           navigationHeaderDistanceValueTextColor: MAP_THEME.navy,
         }}
         onMapReady={() => setMapReady(true)}
-        onMarkerClick={openHotel}
-        onMarkerInfoWindowTapped={openHotel}
+        onMarkerClick={openMapItem}
+        onMarkerInfoWindowTapped={openMapItem}
         onNavigationViewControllerCreated={setNavigationViewController}
         onMapViewControllerCreated={setMapViewController}
       />
@@ -479,6 +532,7 @@ export default function NavigationMap() {
       </Text>
       <Text style={{ color: '#64748b', textAlign: 'center', fontSize: 12 }}>
         {showHotels ? `${hotels.length} hotels within ${hotelRadius} km of ${gpsMode === 'real' ? 'device GPS' : 'simulated GPS'}` : 'Hotels hidden'}
+        {showActivities ? ` · ${activities.length} DB activities` : ''}
         {gpsLocation ? '' : ' · waiting for a GPS position'}
         {hotelMessage ? ` · ${hotelMessage}` : ''}
       </Text>

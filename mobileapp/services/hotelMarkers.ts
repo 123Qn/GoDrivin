@@ -17,6 +17,6 @@ export function hotelMarkerImage(
 }
 
 export function hotelPriceDescription(hotel: HotelMapItem): string {
-  if (hotel.price == null || !Number.isFinite(hotel.price)) return 'Rate not confirmed';
-  return `${hotel.currency ?? 'Currency unknown'} ${Math.round(hotel.price)}`;
+  if (hotel.price == null || !Number.isFinite(Number(hotel.price))) return 'Rate not confirmed';
+  return `${hotel.currency ?? 'Currency unknown'} ${Math.round(Number(hotel.price))}`;
 }

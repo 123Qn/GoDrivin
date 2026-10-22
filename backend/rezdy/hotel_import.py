@@ -1,8 +1,3 @@
-#
-#
-# THIS FILE NEEDS TO BE MOVED
-
-
 from decimal import Decimal, ROUND_HALF_UP
 
 from django.db import transaction
@@ -50,7 +45,7 @@ def _date(value):
 
 # Public functions
 def save_hotels(data):
-    """Save every hotel in an API response. Returns the number saved."""
+    """Create/update every hotel in a response. Returns number processed."""
     hotels = data.get("hotels", [])
     for hotel_json in hotels:
         save_hotel(hotel_json)
@@ -66,38 +61,47 @@ def save_hotel(h):
     city, city_lang = _text(h.get("city"))
     coords = h.get("coordinates") or {}
 
-    hotel, _ = Hotel.objects.update_or_create(
+    # Existing hotel fields from the API
+    hotel_defaults = {
+        "giata_code": h.get("giataCode"),
+        "license": _str(h.get("license")),
+        "name": name,
+        "name_language_code": name_lang,
+        "description": description,
+        "description_language_code": description_lang,
+        "s2c": _str(h.get("S2C")),
+        "accommodation_type_code": _str(h.get("accommodationTypeCode")),
+        "category_code": _str(h.get("categoryCode")),
+        "category_group_code": _str(h.get("categoryGroupCode")),
+        "chain_code": _str(h.get("chainCode")),
+        "ranking": h.get("ranking"),
+        "exclusive_deal": h.get("exclusiveDeal"),
+        "board_codes": h.get("boardCodes") or [],
+        "segment_codes": h.get("segmentCodes") or [],
+        "address": address,
+        "address_language_code": address_lang,
+        "city": city,
+        "city_language_code": city_lang,
+        "postal_code": _str(h.get("postalCode")),
+        "country_code": _str(h.get("countryCode")),
+        "state_code": _str(h.get("stateCode")),
+        "destination_code": _str(h.get("destinationCode")),
+        "zone_code": h.get("zoneCode"),
+        "latitude": _coord(coords.get("latitude")),
+        "longitude": _coord(coords.get("longitude")),
+        "email": _str(h.get("email")),
+        "web": _str(h.get("web")),
+        "last_update": _date(h.get("lastUpdate")),
+    }
+
+    hotel, created = Hotel.objects.update_or_create(
         code=h["code"],
-        defaults={
-            "giata_code": h.get("giataCode"),
-            "license": _str(h.get("license")),
-            "name": name,
-            "name_language_code": name_lang,
-            "description": description,
-            "description_language_code": description_lang,
-            "s2c": _str(h.get("S2C")),
-            "accommodation_type_code": _str(h.get("accommodationTypeCode")),
-            "category_code": _str(h.get("categoryCode")),
-            "category_group_code": _str(h.get("categoryGroupCode")),
-            "chain_code": _str(h.get("chainCode")),
-            "ranking": h.get("ranking"),
-            "exclusive_deal": h.get("exclusiveDeal"),
-            "board_codes": h.get("boardCodes") or [],
-            "segment_codes": h.get("segmentCodes") or [],
-            "address": address,
-            "address_language_code": address_lang,
-            "city": city,
-            "city_language_code": city_lang,
-            "postal_code": _str(h.get("postalCode")),
-            "country_code": _str(h.get("countryCode")),
-            "state_code": _str(h.get("stateCode")),
-            "destination_code": _str(h.get("destinationCode")),
-            "zone_code": h.get("zoneCode"),
-            "latitude": _coord(coords.get("latitude")),
-            "longitude": _coord(coords.get("longitude")),
-            "email": _str(h.get("email")),
-            "web": _str(h.get("web")),
-            "last_update": _date(h.get("lastUpdate")),
+        defaults=hotel_defaults,
+        create_defaults={
+            **hotel_defaults,
+            "price": 100 + ((int(h["code"]) * 37) % 201),  # Stable POC demo price
+            "halfStars": (int(h["code"]) // 3) % 2,  # Demo star rating
+            "fullStars": 3 + (int(h["code"]) % 2),  # Demo star rating
         },
     )
 
@@ -220,8 +224,11 @@ def save_hotel(h):
     HotelImage.objects.bulk_create(images)
 
     # --- Rooms (and their nested facilities / stays) ----------------------
-    for r in h.get("rooms", []):
-        room = Room.objects.create(
+    # Create all rooms for this hotel in a single batch. PostgreSQL returns
+    # their primary keys, allowing child records to reference the new rooms.
+    rooms_json = h.get("rooms", []) or []
+    rooms = Room.objects.bulk_create([
+        Room(
             hotel=hotel,
             room_code=_str(r.get("roomCode")),
             room_type=_str(r.get("roomType")),
@@ -235,9 +242,15 @@ def save_hotel(h):
             min_pax=r.get("minPax"),
             max_pax=r.get("maxPax"),
         )
+        for r in rooms_json
+    ], batch_size=500)
 
-        room_facilities = []
-        for f in r.get("roomFacilities", []):
+    room_facilities = []
+    room_stays = []
+    room_stays_json = []
+
+    for r, room in zip(rooms_json, rooms):
+        for f in r.get("roomFacilities", []) or []:
             desc, desc_lang = _text(f.get("description"))
             room_facilities.append(RoomFacility(
                 room=room,
@@ -252,27 +265,32 @@ def save_hotel(h):
                 ind_yes_or_no=f.get("indYesOrNo"),
                 voucher=f.get("voucher"),
             ))
-        RoomFacility.objects.bulk_create(room_facilities)
 
-        for s in r.get("roomStays", []):
-            stay = RoomStay.objects.create(
+        for s in r.get("roomStays", []) or []:
+            room_stays.append(RoomStay(
                 room=room,
                 stay_type=_str(s.get("stayType")),
                 description=_str(s.get("description")),
                 order=s.get("order"),
-            )
-            stay_facilities = []
-            for f in s.get("roomStayFacilities", []):
-                desc, desc_lang = _text(f.get("description"))
-                stay_facilities.append(RoomStayFacility(
-                    room_stay=stay,
-                    facility_code=f.get("facilityCode"),
-                    facility_group_code=f.get("facilityGroupCode"),
-                    number=f.get("number"),
-                    description=desc,
-                    description_language_code=desc_lang,
-                ))
-            RoomStayFacility.objects.bulk_create(stay_facilities)
+            ))
+            room_stays_json.append(s)
+
+    RoomFacility.objects.bulk_create(room_facilities, batch_size=500)
+    room_stays = RoomStay.objects.bulk_create(room_stays, batch_size=500)
+
+    stay_facilities = []
+    for s, stay in zip(room_stays_json, room_stays):
+        for f in s.get("roomStayFacilities", []) or []:
+            desc, desc_lang = _text(f.get("description"))
+            stay_facilities.append(RoomStayFacility(
+                room_stay=stay,
+                facility_code=f.get("facilityCode"),
+                facility_group_code=f.get("facilityGroupCode"),
+                number=f.get("number"),
+                description=desc,
+                description_language_code=desc_lang,
+            ))
+    RoomStayFacility.objects.bulk_create(stay_facilities, batch_size=500)
 
     # --- Wildcards --------------------------------------------------------
     wildcards = []

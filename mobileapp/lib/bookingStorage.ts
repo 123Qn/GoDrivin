@@ -2,6 +2,7 @@ import * as SecureStore from 'expo-secure-store';
 
 // A booking the user has paid for, shown in the "Booking received" section of the profile.
 export type ReceivedBooking = {
+  sessionId?: string;       // Stripe checkout capability; kept only in device SecureStore
   orderNumber: string;        // Go Drivin booking reference, e.g. "H4CU0V4"
   hotelReference: string;     // Hotelbeds reference ("" for demo hotels)
   hotelName: string;
@@ -14,7 +15,7 @@ export type ReceivedBooking = {
 };
 
 // Details known before paying (saved on the payment screen)
-type PendingBooking = Omit<ReceivedBooking, 'orderNumber' | 'hotelReference' | 'receivedAt'>;
+type PendingBooking = Omit<ReceivedBooking, 'sessionId' | 'orderNumber' | 'hotelReference' | 'receivedAt'>;
 
 const MAX_BOOKINGS = 10; // keep the list small: SecureStore values should stay small
 
@@ -54,6 +55,7 @@ export async function markBookingReceived(
   const pending: Partial<PendingBooking> = { ...nonEmpty(existing ?? {}), ...nonEmpty(saved), ...nonEmpty(details) };
 
   const booking: ReceivedBooking = {
+    sessionId,
     orderNumber,
     // Demo hotels get "DEMO-..." from the backend: that is not a real hotel reference
     hotelReference:
