@@ -1,9 +1,8 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Platform, View, Text, TouchableOpacity } from 'react-native';
 import {
   MapView,
   type MapViewController,
-  type Marker,
   NavigationSessionStatus,
   useNavigation,
 } from '@googlemaps/react-native-navigation-sdk';
@@ -12,18 +11,16 @@ import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { fetchRoutePolyline, type LatLng } from '@/services/adventureStages';
 import { getTourHotels, type HotelMapItem } from '@/services/hotelApi';
+import { useHotelMarkers } from '@/hooks/useHotelMarkers';
+import { hotelMarkerId } from '@/services/hotelMarkers';
+import { MAP_THEME } from '@/constants/mapTheme';
+import { parseTourStops, type TourStop } from '@/services/navigationRoute';
 import { withinHotelRadius, pointFromNavigationEvent,
   DEFAULT_HOTEL_RADIUS, HOTEL_RADII, type GpsPoint, type HotelRadius } from '@/services/hotelGeo';
 import { request, PERMISSIONS, RESULTS } from 'react-native-permissions';
 
 
 // Points coming from Adventure
-type IncomingPoint = {
-  name: string;
-  latitude: number;
-  longitude: number;
-};
-
 export default function Map() {
   const insets = useSafeAreaInsets();
 
@@ -38,9 +35,7 @@ export default function Map() {
     useState<MapViewController | null>(null);
 
   const [mapReady, setMapReady] = useState(false);
-  const [routeDrawn, setRouteDrawn] = useState(true);
-  const displayedHotelIds = useRef(new Set<string>());
-  const hotelUpdateQueue = useRef<Promise<void>>(Promise.resolve());
+  const [hotelLayerReady, setHotelLayerReady] = useState(true);
   const [hotelRadius, setHotelRadius] = useState<HotelRadius>(DEFAULT_HOTEL_RADIUS);
   const [showHotels, setShowHotels] = useState(true);
   const [gpsMode, setGpsMode] = useState<'real' | 'simulated'>(
@@ -52,24 +47,8 @@ export default function Map() {
 
 
   // Parse the points param into a real coordinate array
-  const incomingPoints: IncomingPoint[] = useMemo(() => {
-    if (!points) return [];
+  const incomingPoints: TourStop[] = useMemo(() => parseTourStops(points), [points]);
 
-    try {
-      const parsed = JSON.parse(points);
-
-      if (Array.isArray(parsed)) {
-        return parsed;
-      }
-
-      return [];
-    } catch (err) {
-      console.log('Failed to parse points param:', err);
-      return [];
-    }
-  }, [points]);
-
-  console.log('Incoming points from Adventure:', incomingPoints);
   // The preview and navigation screens use the same Google navigation GPS feed.
   // Raw physical device GPS is never substituted with a Katoomba constant.
   useFocusEffect(useCallback(() => {
@@ -108,7 +87,7 @@ export default function Map() {
 
   useEffect(() => {
     let active = true;
-    if (!incomingPoints.length || !showHotels) {
+    if (!incomingPoints.length) {
       setAllTourHotels([]);
       return;
     }
@@ -123,57 +102,20 @@ export default function Map() {
       })
       .catch((error) => { if (active) { setAllTourHotels([]); setHotelMessage(String(error)); } });
     return () => { active = false; };
-  }, [incomingPoints, showHotels]);
+  }, [incomingPoints]);
 
   const visibleHotels = useMemo(() =>
     withinHotelRadius(allTourHotels, gpsLocation, hotelRadius, showHotels),
     [allTourHotels, gpsLocation, hotelRadius, showHotels]);
 
-  // Native marker updates are serialised to avoid stale pins during rapid GPS updates.
-  // Route clearing waits for this queue before rebuilding the POI markers.
-  useEffect(() => {
-    if (!mapViewController || !mapReady || !routeDrawn) return;
-    const controller = mapViewController;
-    let cancelled = false;
-    hotelUpdateQueue.current = hotelUpdateQueue.current.catch(() => {}).then(async () => {
-      if (cancelled) return;
-      const desired = new Set(visibleHotels.map((hotel) => `hotel-${hotel.code}`));
-      for (const old of displayedHotelIds.current) {
-        if (!desired.has(old)) {
-          await controller.removeMarker(old);
-          displayedHotelIds.current.delete(old);
-        }
-      }
-      for (const hotel of visibleHotels) {
-        if (cancelled) return;
-        const id = `hotel-${hotel.code}`;
-        if (displayedHotelIds.current.has(id)) continue;
-        const price = hotel.price == null ? 'Rate unavailable' :
-          `${hotel.currency || ''} ${hotel.price.toFixed(0)}`;
-        try {
-          await controller.addMarker({
-            id, position: { lat: hotel.latitude, lng: hotel.longitude },
-            title: hotel.name, snippet: `${price} · tap to view`,
-            ...(Platform.OS === 'android'
-              ? { imgPath: `godrivin-hotel-price://${hotel.price == null ? 'NA' :
-                `${(hotel.currency ?? 'AUD').replace(/[^A-Za-z]/g, '').toUpperCase().slice(0, 3)}:${Math.round(Math.max(0, Math.min(99999, hotel.price)))}`}` }
-              : {}),
-            anchor: { u: 0.5, v: 1 },
-          });
-        } catch (error) {
-          console.warn(`House + price hotel marker unavailable for ${hotel.code}; using default`, error);
-          await controller.addMarker({ id,
-            position: { lat: hotel.latitude, lng: hotel.longitude },
-            title: hotel.name, snippet: price });
-        }
-        displayedHotelIds.current.add(id);
-      }
-    }).catch((error) => console.warn('Could not update hotel markers:', error));
-    return () => { cancelled = true; };
-  }, [mapViewController, mapReady, routeDrawn, visibleHotels]);
+  const { waitForMarkerUpdates, resetAfterMapClear } = useHotelMarkers({
+    controller: mapViewController,
+    ready: mapReady && hotelLayerReady,
+    hotels: visibleHotels,
+  });
 
-  const openHotel = useCallback((marker: Marker) => {
-    const hotel = visibleHotels.find((item) => `hotel-${item.code}` === marker.id);
+  const openHotel = useCallback((marker: { id: string }) => {
+    const hotel = visibleHotels.find((item) => hotelMarkerId(item.code) === marker.id);
     if (!hotel) return;
     router.push({ pathname: '/hotelDetail', params: {
       hotelCode: hotel.code, hotelName: hotel.name,
@@ -183,7 +125,6 @@ export default function Map() {
       checkOut: hotel.checkOut ?? '',
     } });
   }, [visibleHotels]);
-
 
   const [routeCoords, setRouteCoords] = useState<LatLng[]>([]);
 
@@ -230,20 +171,11 @@ export default function Map() {
           })),
         );
 
-        console.log(
-          'Route coords loaded:',
-          coords.length,
-          'First:',
-          coords[0],
-          'Last:',
-          coords[coords.length - 1]
-        );
-
         if (isMounted) {
           setRouteCoords(coords);
         }
       } catch (err) {
-        console.log('Failed to load route:', err);
+        console.warn('Route preview failed; the map can still display hotels and tour stops.', err);
       }
     }
 
@@ -256,11 +188,7 @@ export default function Map() {
 
   // Add markers and route to the Google Navigation SDK MapView.
   useEffect(() => {
-    if (
-      !mapViewController ||
-      !mapReady ||
-      routeCoords.length < 2
-    ) {
+    if (!mapViewController || !mapReady) {
       return;
     }
 
@@ -269,11 +197,12 @@ export default function Map() {
 
     async function populateMap() {
       try {
-        // Wait for the map to finish clearing
-        setRouteDrawn(false);
-        await hotelUpdateQueue.current.catch(() => {});
-        displayedHotelIds.current.clear();
+        // Clear only after any pending native marker update has finished.
+        setHotelLayerReady(false);
+        await waitForMarkerUpdates();
+        if (cancelled) return;
         await controller.clearMapView();
+        resetAfterMapClear();
 
         if (cancelled) return;
 
@@ -283,7 +212,6 @@ export default function Map() {
           lng: coordinate.longitude,
         }));
 
-        console.log('Polyline points:', polylinePoints.length);
 
         // Check for invalid coordinates
         const invalidPoints = polylinePoints.filter(
@@ -294,24 +222,22 @@ export default function Map() {
             Math.abs(point.lng) > 180
         );
 
-        console.log('Invalid polyline points:', invalidPoints.length);
 
         if (invalidPoints.length > 0) {
-          console.log('Invalid points:', invalidPoints);
-          return;
+          console.warn('Invalid preview polyline; still showing tour stops and hotels.');
         }
 
-        // Add the route polyline
-        const polyline = await controller.addPolyline({
-          id: 'route',
-          points: polylinePoints,
-          color: '#0000ff',
-          width: 8,
-          visible: true,
-          zIndex: 10,
-        });
-
-        //console.log('Polyline added:', polyline);
+        // A missing/invalid polyline must not block POI or nearby-hotel pins.
+        if (polylinePoints.length >= 2 && invalidPoints.length === 0) {
+          await controller.addPolyline({
+            id: 'route',
+            points: polylinePoints,
+            color: MAP_THEME.navy,
+            width: 6,
+            visible: true,
+            zIndex: 10,
+          });
+        }
 
         if (cancelled) return;
 
@@ -331,16 +257,12 @@ export default function Map() {
           });
         }
 
-        console.log('Finished populating map');
-        if (!cancelled) setRouteDrawn(true);
 
-        // Check which polylines are actually registered
-        const polylines = await controller.getPolylines();
-
-        //console.log('Polylines currently on map:', polylines);
 
       } catch (err) {
         console.error('Failed to populate map:', err);
+      } finally {
+        if (!cancelled) setHotelLayerReady(true);
       }
     }
 
@@ -355,6 +277,8 @@ export default function Map() {
     mapReady,
     incomingPoints,
     routeCoords,
+    resetAfterMapClear,
+    waitForMarkerUpdates,
   ]);
 
 
@@ -370,16 +294,10 @@ export default function Map() {
           },
           zoom: 12,
         }}
-        onMapViewControllerCreated={(controller) => {
-          console.log('MapViewController created');
-          setMapViewController(controller);
-        }}
+        onMapViewControllerCreated={setMapViewController}
         onMarkerClick={openHotel}
         onMarkerInfoWindowTapped={openHotel}
-        onMapReady={() => {
-          console.log('Map is ready');
-          setMapReady(true);
-        }}
+        onMapReady={() => setMapReady(true)}
       />
 
       {/* Floating back button */}
@@ -489,7 +407,7 @@ export default function Map() {
             right: 20,
             height: 52,
             borderRadius: 26,
-            backgroundColor: '#F4B400',
+            backgroundColor: MAP_THEME.yellow,
             justifyContent: 'center',
             alignItems: 'center',
             elevation: 5,
