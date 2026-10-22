@@ -4,6 +4,9 @@ import type { HotelMapItem } from './hotelApi';
 import type { DbActivity } from './activityApi';
 import type { BookedHotelState } from './bookedHotels';
 
+// Avoid dozens of identical native image warnings when a stale APK lacks the renderer.
+const warnedMarkerKinds = new Set<string>();
+
 export type TourPin = {
   id: string;
   position: { lat: number; lng: number };
@@ -72,8 +75,16 @@ export async function syncTourPins(
     try {
       await controller.addMarker(pin);
     } catch (error) {
-      // If an Android native image fails, retain the pin as a default map marker.
-      console.warn(`Custom marker unavailable for ${pin.id}`, error);
+      // Preserve tappability if a running APK does not include the native bitmap renderer.
+      // Log once per icon type, not once for every nearby hotel/activity.
+      const markerKind = pin.imgPath?.split('://', 1)[0] || 'default-marker';
+      if (!warnedMarkerKinds.has(markerKind)) {
+        warnedMarkerKinds.add(markerKind);
+        console.warn(
+          `Custom ${markerKind} bitmap unavailable. Verify the Android SDK patch and ` +
+          'rebuild the native app (a Metro reload is insufficient).', error,
+        );
+      }
       const { imgPath: _ignored, ...fallback } = pin;
       await controller.addMarker(fallback);
     }

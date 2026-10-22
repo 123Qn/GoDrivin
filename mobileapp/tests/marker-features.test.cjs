@@ -89,3 +89,20 @@ test('native Java SDK patch is idempotent and includes all three map marker vari
     assert.match(once, /\$" \+ amount/);
   } finally { fs.rmSync(root, { recursive: true, force: true }); }
 });
+
+test('missing native bitmap renderer falls back to a tappable activity marker', async () => {
+  const added = [];
+  const controller = {
+    removeMarker: async () => {},
+    addMarker: async (pin) => {
+      if (pin.imgPath) throw new Error('Failed to decode image. The provided image must be a Bitmap.');
+      added.push(pin);
+    },
+  };
+  const drawn = new Map();
+  await syncTourPins(controller, [activityPin(activity)], drawn);
+  assert.equal(added.length, 1);
+  assert.equal(added[0].id, 'activity-1');
+  assert.equal(added[0].imgPath, undefined);
+  assert.equal(drawn.size, 1);
+});

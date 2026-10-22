@@ -12,6 +12,7 @@ import { useHotelMarkers } from '@/hooks/useHotelMarkers';
 import { hotelMarkerId } from '@/services/hotelMarkers';
 import { MAP_THEME } from '@/constants/mapTheme';
 import { parseTourStops, makeTourWaypoints } from '@/services/navigationRoute';
+import { advanceToNextTourStop } from '@/services/navigationAdvance';
 import { releaseNavigationSession } from '@/services/navigationCleanup';
 import { pointFromNavigationEvent, withinHotelRadius, HOTEL_RADII,
   DEFAULT_HOTEL_RADIUS, type GpsPoint, type HotelRadius } from '@/services/hotelGeo';
@@ -76,6 +77,8 @@ export default function NavigationMap() {
   const nextWaypointIndex = useRef(0);
   const stoppingSession = useRef(false);
   const completed = useRef(false);
+  // Prevent concurrent arrival callbacks from advancing more than one stop.
+  const advancingWaypoint = useRef(false);
 
   const {
     navigationController,
@@ -264,26 +267,41 @@ export default function NavigationMap() {
 
   useEffect(() => {
     setOnArrival(async (event) => {
-      if (event.isFinalDestination) {
-        completed.current = true;
-        if (mounted.current) setNavigationPhase('completed');
-        await navigationController.stopGuidance();
-        return;
-      }
+      if (stoppingSession.current || completed.current || advancingWaypoint.current) return;
+      advancingWaypoint.current = true;
+      try {
+        if (event.isFinalDestination) {
+          completed.current = true;
+          if (mounted.current) setNavigationPhase('completed');
+          await navigationController.stopGuidance();
+          return;
+        }
 
-      nextWaypointIndex.current += 1;
-      const next = await navigationController.continueToNextDestination();
-      if (next.routeStatus !== RouteStatus.OK) {
+        // A stop has already been reached. If advancing fails, Retry should
+        // calculate a new route from the NEXT stop, not the completed stop.
+        nextWaypointIndex.current = Math.min(
+          nextWaypointIndex.current + 1,
+          selectedPoints.length - 1,
+        );
+        // Android SDK 0.16.x can omit routeStatus. The helper only rejects
+        // explicit failures and still propagates rejected native calls.
+        await advanceToNextTourStop(navigationController, RouteStatus.OK);
+        if (gpsMode === 'simulated' && simulationStarted) {
+          navigationController.simulator.simulateLocationsAlongExistingRoute({ speedMultiplier: 5 });
+        }
+        if (mounted.current) {
+          setNavigationError('');
+          setNavigationPhase('navigating');
+        }
+      } catch (error) {
         hasStartedNavigation.current = false;
-        setNavigationPhase('error');
-        setNavigationError('Could not continue to the next tour stop. Retry to recalculate.');
-        console.error('Could not continue multi-stop route:', next.routeStatus);
-        return;
-      }
-
-      await navigationController.startGuidance();
-      if (gpsMode === 'simulated' && simulationStarted) {
-        navigationController.simulator.simulateLocationsAlongExistingRoute({ speedMultiplier: 5 });
+        if (mounted.current) {
+          setNavigationPhase('error');
+          setNavigationError('Could not continue to the next tour stop. Retry to recalculate.');
+        }
+        console.error('Could not continue multi-stop route:', error);
+      } finally {
+        advancingWaypoint.current = false;
       }
     });
     setOnLocationChanged((event) => {
@@ -305,6 +323,7 @@ export default function NavigationMap() {
     setOnLocationChanged,
     gpsMode,
     simulationStarted,
+    selectedPoints.length,
   ]);
 
   useEffect(() => {
