@@ -56,8 +56,6 @@ export async function fetchRoutePolyline(
   );
 
   if (!response.ok) {
-     const errorText = await response.text();
-    console.log('Route fetch failed:', response.status, errorText); // add this
     throw new Error(`Failed to fetch route (status ${response.status})`);
   }
 
