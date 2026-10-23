@@ -76,7 +76,13 @@ def _content_hotel(hotel: Hotel) -> dict[str, Any]:
         'code': str(hotel.code), 'name': hotel.name,
         'categoryName': hotel.s2c or hotel.category_code or '',
         'latitude': float(hotel.latitude), 'longitude': float(hotel.longitude),
-        'price': hotel.price, 'currency': 'AUD', 'rateKey': None, 'rateType': None,
+        'price': (
+            float(hotel.price)
+            if hotel.price is not None
+            else None
+        ),
+        'currency': 'AUD', 
+        'rateKey': None, 'rateType': None,
         'roomName': None, 'checkIn': None, 'checkOut': None,
         'source': 'hotelbeds-content', 'availabilityConfirmed': False,
         'address': hotel.address or '', 'city': hotel.city or '',
@@ -144,6 +150,10 @@ def _available_prices(codes: list[str], check_in: str, check_out: str, adults: i
             item = hotelbeds._normalise_hotel(raw, check_in, check_out, block.get('currency'))
         except (ValueError, TypeError):
             continue
+        if item.get('price') is None or not item.get('rateKey'):
+            continue
+
+        item['availabilityConfirmed'] = True
         item['availabilityConfirmed'] = bool(item.get('rateKey'))
         result[item['code']] = item
     return result
@@ -194,6 +204,7 @@ def hotels_for_tour(points: list[tuple[float, float]], check_in: str | None = No
     check_in, check_out = _stay_dates(check_in, check_out)
     # Normalised input is part of cache key. One Hotelbeds call per unique tour/date/group.
     key_data = [points, check_in, check_out, adults, hotelbeds.configured()]
+    key = 'tour-hotel-v3:' + hashlib.sha256(json.dumps(key_data).encode()).hexdigest()
     key = 'tour-hotel-v2:' + hashlib.sha256(json.dumps(key_data).encode()).hexdigest()
     cached = cache.get(key)
     if cached is not None:
@@ -217,6 +228,33 @@ def hotels_for_tour(points: list[tuple[float, float]], check_in: str | None = No
 
     for item in content:
         match = live_by_code.get(item['code'])
+
+        # Only override the database price when Hotelbeds returned
+        # a usable price AND a rateKey.
+        if (
+            match
+            and match.get('price') is not None
+            and match.get('rateKey')
+        ):
+            for field in (
+                'price', 'currency', 'rateKey', 'rateType',
+                'roomName', 'checkIn', 'checkOut',
+                'availabilityConfirmed'
+            ):
+                item[field] = match.get(field)
+
+            item['source'] = 'hotelbeds-availability'
+
+        else:
+            # Keep the price from the Hotel database.
+            # This is fallback data, NOT confirmed availability.
+            item['rateKey'] = None
+            item['rateType'] = None
+            item['availabilityConfirmed'] = False
+            item['source'] = 'hotelbeds-content'
+
+            item['checkIn'] = check_in
+            item['checkOut'] = check_out
         if match:
             for field in ('price', 'currency', 'rateKey', 'rateType', 'roomName',
                           'checkIn', 'checkOut', 'availabilityConfirmed'):

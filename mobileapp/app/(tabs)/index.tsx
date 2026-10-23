@@ -100,6 +100,8 @@ export default function HomeScreen() {
         </View>
       </ImageBackground>
 
+
+
       <View className="flex-1 pt-5 pb-4 items-center">
         <Text className="font-gothic-bold text-[20px] text-[#12365D] mb-6 px-5">Highlighted Drives</Text>
 

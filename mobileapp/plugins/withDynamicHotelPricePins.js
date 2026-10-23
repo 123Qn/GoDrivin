@@ -54,7 +54,7 @@ function withDynamicHotelPricePinPatch(config) {
         }
       }
 
-      console.log('[GoDrivin] Dynamic HOTEL + database-price marker renderer enabled');
+      console.log('[GoDrivin] Compact GoDrivin house + $ price marker renderer enabled');
       return modConfig;
     },
   ]);

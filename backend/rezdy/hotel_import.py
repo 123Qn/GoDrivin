@@ -100,9 +100,9 @@ def save_hotel(h):
         defaults=hotel_defaults,
         create_defaults={
             **hotel_defaults,
-            "price": random.randint(100, 300),  # Demo price
-            "halfStars": random.randint(0, 1),  # Demo star rating
-            "fullStars": random.randint(3, 4),  # Demo star rating
+            "price": 100 + ((int(h["code"]) * 37) % 201),  # Stable POC demo price
+            "halfStars": (int(h["code"]) // 3) % 2,  # Demo star rating
+            "fullStars": 3 + (int(h["code"]) % 2),  # Demo star rating
         },
     )
 

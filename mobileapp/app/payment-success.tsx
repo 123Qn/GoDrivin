@@ -115,10 +115,17 @@ export default function PaymentSuccessScreen() {
                 </Text>
             )}
 
+
             {/* ADDED */}
             <Text className="font-gothic text-[14px] text-[#12365D] text-center mt-5">
                 {emailStatus}
             </Text>
+
+            {!!order_number && (
+                <Text className="font-gothic text-[14px] text-[#12365D] text-center mt-5">
+                    Your booking info is also available on your profile page.
+                </Text>
+            )}
 
             <TouchableOpacity
                 className="self-start self-center bg-[#FFBD00] my-3 py-3 px-6 rounded-[20px]"

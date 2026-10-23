@@ -1,5 +1,6 @@
 from unittest.mock import patch
 
+from django.test import TestCase, SimpleTestCase, override_settings
 from django.test import SimpleTestCase, override_settings
 
 from .tour_hotels import coordinate, distance_to_tour_km, hotels_for_tour, parse_points
@@ -36,3 +37,46 @@ class TourHotelSelectionTests(SimpleTestCase):
         self.assertEqual(response['tourHotelCount'], 1)
         self.assertIsNone(response['hotels'][0]['price'])
         self.assertFalse(response['hotels'][0].get('availabilityConfirmed', False))
+
+
+class DatabaseActivityEndpointTests(TestCase):
+    """POC activities are local database rows, independent of external inventory APIs."""
+
+    @classmethod
+    def setUpTestData(cls):
+        from .models import Activity
+        cls.near = Activity.objects.create(
+            name='POC Cycling', latitude=-33.728632, longitude=150.386605,
+            price='52.00', description='Database example',
+        )
+        Activity.objects.create(name='Distant activity', latitude=-37.81, longitude=144.96, price='70')
+        Activity.objects.create(name='No GPS activity', latitude=None, longitude=None)
+
+    def test_selected_tour_uses_database_and_filters_by_route_distance(self):
+        import json
+        response = self.client.post(
+            '/api/activities/tour/',
+            data=json.dumps({'points': [
+                {'latitude': -33.72, 'longitude': 150.38},
+                {'latitude': -33.74, 'longitude': 150.40},
+            ]}),
+            content_type='application/json',
+        )
+        self.assertEqual(response.status_code, 200)
+        payload = response.json()
+        self.assertEqual(payload['source'], 'godrivin-db')
+        matching = [item for item in payload['activities'] if item['name'] == 'POC Cycling']
+        self.assertEqual(len(matching), 1)
+        self.assertNotIn('Distant activity', [item['name'] for item in payload['activities']])
+        self.assertNotIn('No GPS activity', [item['name'] for item in payload['activities']])
+        self.assertIs(matching[0]['bookingAvailable'], False)
+        self.assertEqual(matching[0]['price'], 52.0)
+
+    def test_rejects_invalid_tour_points(self):
+        import json
+        response = self.client.post(
+            '/api/activities/tour/',
+            data=json.dumps({'points': [{'latitude': 95, 'longitude': 150.3}]}),
+            content_type='application/json',
+        )
+        self.assertEqual(response.status_code, 400)

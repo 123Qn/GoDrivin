@@ -7,6 +7,8 @@ import { isValidPhoneNumber, parsePhoneNumberFromString } from 'libphonenumber-j
 import { useAuth } from '../context/AuthContext';
 import { loadGuestProfile } from '@/lib/guestProfile';
 
+import * as Crypto from 'expo-crypto'; // For google places API
+
 const GOOGLE_KEY = process.env.EXPO_PUBLIC_GOOGLE_PLACES_API_KEY;
 
 const NAVY = '#0B2E5C';
@@ -91,6 +93,26 @@ function Field({
   );
 }
 
+// Helper ffunction to extract Google Places address components
+type AddressComponent = {
+  longText?: string;
+  shortText?: string;
+  types: string[];
+};
+function getAddressComponent(
+  components: AddressComponent[],
+  type: string,
+  short = false
+): string {
+  const component = components.find(c => c.types.includes(type));
+
+  if (!component) return '';
+
+  return short
+    ? (component.shortText ?? component.longText ?? '')
+    : (component.longText ?? component.shortText ?? '');
+}
+
 export default function HotelBooking() {
   // Hotel info from the previous screen
   const params = useLocalSearchParams<{
@@ -114,6 +136,13 @@ export default function HotelBooking() {
   const [lastName, setLastName] = useState(nameParts.slice(1).join(' '));
   const [address, setAddress] = useState('');
   const [address2, setAddress2] = useState('');
+
+  const [city, setCity] = useState('');
+  const [state, setState] = useState('');
+  const [postcode, setPostcode] = useState('');
+  const [country, setCountry] = useState('');
+  const [addressLoading, setAddressLoading] = useState(false);
+
   const [email, setEmail] = useState(userInfo?.email ?? '');
   const [phone, setPhone] = useState('');
   const [errors, setErrors] = useState<Record<string, string>>({});
@@ -121,6 +150,8 @@ export default function HotelBooking() {
 
   const [suggestions, setSuggestions] = useState<{ id: string; text: string }[]>([]);
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const sessionToken = useRef<string | null>(null); // For google places API
+  const lookupVersion = useRef(0);                  // For google places API
 
   const nights = countNights(params.checkIn, params.checkOut);
   const hasPrice = !!params.price && !Number.isNaN(Number(params.price));
@@ -145,46 +176,175 @@ export default function HotelBooking() {
   function onAddressChange(text: string) {
     setAddress(text);
     clearTimeout(timer.current);
+    setSuggestions([]);
+
+    // Invalidate results from older searches.
+    const version = ++lookupVersion.current;
 
     if (text.trim().length < 3) {
-      setSuggestions([]);
       return;
     }
 
-    // Wait until the user stops typing for 0.4s before calling Google
-    timer.current = setTimeout(() => searchAddress(text), 400);
+    // Start a new Google Autocomplete session when needed.
+    sessionToken.current ??= Crypto.randomUUID();
+
+    timer.current = setTimeout(() => {
+      searchAddress(text, version);
+    }, 400);
   }
 
-  async function searchAddress(input: string) {
+  async function searchAddress(input: string, version: number) {
     try {
-      const res = await fetch('https://places.googleapis.com/v1/places:autocomplete', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'X-Goog-Api-Key': GOOGLE_KEY ?? '' },
-        body: JSON.stringify({ input }),
-      });
+      const res = await fetch(
+        'https://places.googleapis.com/v1/places:autocomplete',
+        {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'X-Goog-Api-Key': GOOGLE_KEY ?? '',
+            'X-Goog-FieldMask':
+              'suggestions.placePrediction.placeId,suggestions.placePrediction.text.text',
+          },
+          body: JSON.stringify({
+            input,
+            sessionToken: sessionToken.current,
+            languageCode: 'en',
+            regionCode: 'au',
+          }),
+        }
+      );
+
       const data = await res.json();
 
-      if (data.error) {
-        console.log('Google Places error:', data.error.message);
-        return;
+      if (!res.ok) {
+        throw new Error(data.error?.message ?? 'Address search failed');
       }
+
+      // Ignore results if the user has since typed something else.
+      if (version !== lookupVersion.current) return;
 
       const list = (data.suggestions ?? [])
         .filter((s: any) => s.placePrediction)
         .slice(0, 5)
-        .map((s: any) => ({ id: s.placePrediction.placeId, text: s.placePrediction.text.text }));
+        .map((s: any) => ({
+          id: s.placePrediction.placeId,
+          text: s.placePrediction.text.text,
+        }));
 
       setSuggestions(list);
     } catch (err) {
       console.log('Address search failed:', err);
+      if (version === lookupVersion.current) {
+        setSuggestions([]);
+      }
     }
   }
 
-  function pickSuggestion(text: string) {
+  async function pickSuggestion(suggestion: {
+    id: string;
+    text: string;
+  }) {
     clearTimeout(timer.current);
-    setAddress(text);
+
+    const version = ++lookupVersion.current;
+    const token = sessionToken.current;
+
+    // Next address search will use a new session.
+    sessionToken.current = null;
+
     setSuggestions([]);
+    setAddress(suggestion.text);
+    setAddressLoading(true);
+
+    try {
+      const url =
+        `https://places.googleapis.com/v1/places/${encodeURIComponent(suggestion.id)}` +
+        (token ? `?sessionToken=${encodeURIComponent(token)}` : '');
+
+      const res = await fetch(url, {
+        headers: {
+          'X-Goog-Api-Key': GOOGLE_KEY ?? '',
+          'X-Goog-FieldMask': 'addressComponents,formattedAddress',
+        },
+      });
+
+      const data = await res.json();
+
+      if (!res.ok) {
+        throw new Error(data.error?.message ?? 'Could not retrieve address');
+      }
+
+      if (version !== lookupVersion.current) return;
+
+      const components: AddressComponent[] = data.addressComponents ?? [];
+
+      const streetNumber = getAddressComponent(
+        components, 'street_number'
+      );
+
+      const streetName = getAddressComponent(
+        components, 'route'
+      );
+
+      // Address line 1: "40 Example Street"
+      const streetAddress = [streetNumber, streetName]
+        .filter(Boolean)
+        .join(' ');
+
+      setAddress(streetAddress);
+
+      // Address line 2: preserve a unit already entered manually.
+      const unit = getAddressComponent(components, 'subpremise');
+      setAddress2(previous => previous || unit);
+
+      // Suburb / town / city
+      setCity(
+        getAddressComponent(components, 'locality') ||
+        getAddressComponent(components, 'postal_town') ||
+        getAddressComponent(components, 'sublocality_level_1')
+      );
+
+      // NSW, VIC, QLD, etc.
+      setState(
+        getAddressComponent(
+          components,
+          'administrative_area_level_1',
+          true
+        )
+      );
+
+      // Postcode
+      setPostcode(
+        getAddressComponent(components, 'postal_code')
+      );
+
+      // Country name, e.g. Australia
+      setCountry(
+        getAddressComponent(components, 'country')
+      );
+
+      setErrors(previous => ({
+        ...previous,
+        address: '',
+      }));
+
+    } catch (err) {
+      console.log('Place Details failed:', err);
+
+      if (version === lookupVersion.current) {
+        setAddress('');
+        setErrors(previous => ({
+          ...previous,
+          address: 'Could not load the address. Please enter it manually.',
+        }));
+      }
+    } finally {
+      if (version === lookupVersion.current) {
+        setAddressLoading(false);
+      }
+    }
   }
+
 
   // ----- Validate the form and go to payment -----
 
@@ -192,13 +352,29 @@ export default function HotelBooking() {
     const e: Record<string, string> = {};
     if (!NAME_REGEX.test(firstName.trim())) e.firstName = 'Enter a valid first name.';
     if (!NAME_REGEX.test(lastName.trim())) e.lastName = 'Enter a valid last name.';
-    if (address.trim().length < 5) e.address = 'Enter your address.';
-    if (!EMAIL_REGEX.test(email.trim())) e.email = 'Enter a valid email.';
-    if (!isValidPhoneNumber(phone, 'AU')) e.phone = 'Enter a valid phone, e.g. 0412 345 678.';
-    return e;
-  }
+    if (address.trim().length < 5)
+      e.address = 'Enter your street address.';
+    if (!city.trim())
+      e.city = 'Enter your suburb or city.';
+    if (!state.trim())
+      e.state = 'Enter your state or territory.';
+    if (!postcode.trim())
+      e.postcode = 'Enter your postcode.';
+    else if (
+      country.trim().toLowerCase() === 'australia' &&
+      !/^\d{4}$/.test(postcode.trim())
+    )
+      e.postcode = 'Enter a valid 4-digit Australian postcode.';
+    if (!country.trim())
+      e.country = 'Enter your country.';
+        if (!EMAIL_REGEX.test(email.trim())) e.email = 'Enter a valid email.';
+        if (!isValidPhoneNumber(phone, 'AU')) e.phone = 'Enter a valid phone, e.g. 0246 123 456.';
+        return e;
+      }
 
   function submit() {
+    if (addressLoading) return; // prevent submission if the Place Details request is still loading
+
     const e = validate();
     setErrors(e);
     if (Object.keys(e).length > 0) return; // stop if there are errors
@@ -209,8 +385,15 @@ export default function HotelBooking() {
         ...params, // pass hotel info through unchanged
         firstName: firstName.trim(),
         lastName: lastName.trim(),
-        // Join both address lines, e.g. "Unit 5, 123 Main St, Sydney NSW"
-        userAddress: [address2.trim(), address.trim()].filter(Boolean).join(', '),
+        // Join address fields into one line
+        userAddress: [
+          address2.trim(),
+          address.trim(),
+          city.trim(),
+          state.trim(),
+          postcode.trim(),
+          country.trim(),
+        ].filter(Boolean).join(', '),
         email: email.trim().toLowerCase(),
         // "0412 345 678" -> "+61412345678"
         phone: parsePhoneNumberFromString(phone, 'AU')?.number ?? phone,
@@ -365,32 +548,55 @@ export default function HotelBooking() {
               />
             </Section>
 
+
             <Section title="Home address" icon="home-outline">
+
+              {/* Street address with Google Autocomplete */}
               <Field
                 label="Address line 1"
                 icon="map-marker-outline"
                 value={address}
                 onChangeText={onAddressChange}
-                placeholder="Start typing your address…"
+                placeholder="Start typing your street address…"
                 autoCorrect={false}
                 error={errors.address}
               />
+
+              {/* Google address suggestions */}
               {suggestions.length > 0 && (
                 <View className="mt-1.5 overflow-hidden rounded-xl border border-slate-200 bg-white">
+
                   {suggestions.map((s) => (
                     <TouchableOpacity
                       key={s.id}
-                      onPress={() => pickSuggestion(s.text)}
+                      onPress={() => pickSuggestion(s)}
                       className="flex-row items-center border-b border-slate-100 px-3 py-3"
                     >
-                      <MaterialCommunityIcons name="map-marker-outline" size={16} color={MUTED} />
-                      <Text className="ml-2 flex-1 font-gothic text-[14px] text-[#0B2E5C]">{s.text}</Text>
+                      <MaterialCommunityIcons
+                        name="map-marker-outline"
+                        size={16}
+                        color={MUTED}
+                      />
+
+                      <Text className="ml-2 flex-1 font-gothic text-[14px] text-[#0B2E5C]">
+                        {s.text}
+                      </Text>
                     </TouchableOpacity>
                   ))}
-                  <Text className="px-3 py-1.5 text-right font-gothic text-[10px] text-slate-400">Powered by Google</Text>
+
+                  <Text className="px-3 py-1.5 text-right font-gothic text-[10px] text-slate-400">
+                    Powered by Google
+                  </Text>
                 </View>
               )}
 
+              {addressLoading && (
+                <Text className="mt-2 font-gothic text-[12px] text-slate-500">
+                  Loading address details...
+                </Text>
+              )}
+
+              {/* Apartment / unit */}
               <Field
                 label="Address line 2 (optional)"
                 icon="office-building-outline"
@@ -398,7 +604,50 @@ export default function HotelBooking() {
                 onChangeText={setAddress2}
                 placeholder="Apartment, unit, floor…"
               />
+
+              {/* Suburb / city */}
+              <Field
+                label="Suburb / Town / City"
+                icon="city-variant-outline"
+                value={city}
+                onChangeText={setCity}
+                placeholder="e.g. Sydney"
+                error={errors.city}
+              />
+
+              {/* State */}
+              <Field
+                label="State / Territory"
+                icon="map-outline"
+                value={state}
+                onChangeText={setState}
+                placeholder="e.g. NSW"
+                error={errors.state}
+              />
+
+              {/* Postcode */}
+              <Field
+                label="Postcode"
+                icon="mailbox-outline"
+                value={postcode}
+                onChangeText={setPostcode}
+                placeholder="e.g. 2000"
+                keyboardType="number-pad"
+                error={errors.postcode}
+              />
+
+              {/* Country */}
+              <Field
+                label="Country"
+                icon="earth"
+                value={country}
+                onChangeText={setCountry}
+                placeholder="e.g. Australia"
+                error={errors.country}
+              />
+
             </Section>
+
 
             <View className="mt-5 flex-row items-center justify-center">
               <MaterialCommunityIcons name="lock-outline" size={14} color={MUTED} />

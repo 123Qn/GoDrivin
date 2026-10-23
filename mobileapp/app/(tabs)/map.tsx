@@ -1,9 +1,8 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Platform, View, Text, TouchableOpacity, useWindowDimensions } from 'react-native';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { Platform, View, Text, TouchableOpacity } from 'react-native';
 import {
   MapView,
   type MapViewController,
-  type Marker,
   NavigationSessionStatus,
   useNavigation,
 } from '@googlemaps/react-native-navigation-sdk';
@@ -12,119 +11,21 @@ import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { fetchRoutePolyline, type LatLng } from '@/services/adventureStages';
 import { getTourHotels, type HotelMapItem } from '@/services/hotelApi';
+import { getTourActivities, type DbActivity } from '@/services/activityApi';
+import { getBookedHotelStates, type BookedHotelState } from '@/services/bookedHotels';
+import { useAuth } from '@/context/AuthContext';
+import { useHotelMarkers } from '@/hooks/useHotelMarkers';
+import { hotelMarkerId } from '@/services/hotelMarkers';
+import { MAP_THEME } from '@/constants/mapTheme';
+import { parseTourStops, type TourStop } from '@/services/navigationRoute';
 import { withinHotelRadius, pointFromNavigationEvent,
   DEFAULT_HOTEL_RADIUS, HOTEL_RADII, type GpsPoint, type HotelRadius } from '@/services/hotelGeo';
 import { request, PERMISSIONS, RESULTS } from 'react-native-permissions';
 
 
 // Points coming from Adventure
-type IncomingPoint = {
-  name: string;
-  latitude: number;
-  longitude: number;
-};
-
-// I had to add this because the previous starting camera location/zoom level was hard-coded.
-function calculateCameraPosition(
-  points: IncomingPoint[],
-  width: number,
-  height: number,
-  verticalPadding: number
-) {
-  const validPoints = points.filter(
-    (p) =>
-      Number.isFinite(p.latitude) &&
-      Number.isFinite(p.longitude) &&
-      Math.abs(p.latitude) <= 90 &&
-      Math.abs(p.longitude) <= 180
-  );
-
-  if (validPoints.length === 0) return undefined;
-
-  const latitudes = validPoints.map((p) => p.latitude);
-  const longitudes = validPoints.map((p) => p.longitude);
-
-  const minLat = Math.min(...latitudes);
-  const maxLat = Math.max(...latitudes);
-  const minLng = Math.min(...longitudes);
-  const maxLng = Math.max(...longitudes);
-
-  // Convert latitude to the Mercator map projection
-  const mercatorY = (latitude: number) => {
-    const clamped = Math.max(
-      -85.05112878,
-      Math.min(85.05112878, latitude)
-    );
-    const radians = (clamped * Math.PI) / 180;
-
-    return (
-      1 -
-      Math.log(Math.tan(radians) + 1 / Math.cos(radians)) /
-        Math.PI
-    ) / 2;
-  };
-
-  const northY = mercatorY(maxLat);
-  const southY = mercatorY(minLat);
-
-
-  const centerLng = (minLng + maxLng) / 2;
-
-  // Calculate the zoom needed to fit the markers
-  const lngSpan = (maxLng - minLng) / 360;
-  const latSpan = southY - northY;
-
-  const availableWidth = Math.max(1, width - 80);
-  const availableHeight = Math.max(
-    1,
-    height - verticalPadding * 2
-  );
-
-  const zoomLng =
-    lngSpan > 0
-      ? Math.log2(availableWidth / (256 * lngSpan))
-      : 18;
-
-  const zoomLat =
-    latSpan > 0
-      ? Math.log2(availableHeight / (256 * latSpan))
-      : 18;
-
-  const zoom =
-    validPoints.length === 1
-      ? 14
-      : Math.max(2, Math.min(18, zoomLng, zoomLat) - 0.25);
-
-
-  // Move the markers down on the screen
-  const verticalOffset = 100;
-
-  const centerY =
-    (northY + southY) / 2 -
-    verticalOffset / (256 * Math.pow(2, zoom));
-
-  const centerLat =
-    (Math.atan(Math.sinh(Math.PI * (1 - 2 * centerY))) *
-      180) /
-    Math.PI;
-
-
-  return {
-    target: {
-      lat: centerLat,
-      lng: centerLng,
-    },
-    zoom,
-  };
-}
-
-
-
 export default function Map() {
   const insets = useSafeAreaInsets();
-
-  // Needed for calculating the camera position/zoom to show all markers at once
-  const { width, height } = useWindowDimensions();
 
   const { tripName, points, stageId, label } = useLocalSearchParams<{
     tripName?: string;
@@ -137,11 +38,13 @@ export default function Map() {
     useState<MapViewController | null>(null);
 
   const [mapReady, setMapReady] = useState(false);
-  const [routeDrawn, setRouteDrawn] = useState(true);
-  const displayedHotelIds = useRef(new Set<string>());
-  const hotelUpdateQueue = useRef<Promise<void>>(Promise.resolve());
+  const [hotelLayerReady, setHotelLayerReady] = useState(true);
   const [hotelRadius, setHotelRadius] = useState<HotelRadius>(DEFAULT_HOTEL_RADIUS);
   const [showHotels, setShowHotels] = useState(true);
+  const [showActivities, setShowActivities] = useState(true);
+  const [allTourActivities, setAllTourActivities] = useState<DbActivity[]>([]);
+  const [bookedHotels, setBookedHotels] = useState<BookedHotelState>({});
+  const { userInfo } = useAuth();
   const [gpsMode, setGpsMode] = useState<'real' | 'simulated'>(
     process.env.EXPO_PUBLIC_NAVIGATION_SIMULATION === 'true' ? 'simulated' : 'real');
   const [gpsLocation, setGpsLocation] = useState<GpsPoint | null>(null);
@@ -151,47 +54,7 @@ export default function Map() {
 
 
   // Parse the points param into a real coordinate array
-  const incomingPoints: IncomingPoint[] = useMemo(() => {
-    if (!points) return [];
-
-    try {
-      const parsed = JSON.parse(points);
-
-      if (Array.isArray(parsed)) {
-        return parsed;
-      }
-
-      return [];
-    } catch (err) {
-      console.log('Failed to parse points param:', err);
-      return [];
-    }
-  }, [points]);
-
-
-  const initialCameraPosition = useMemo(() => {
-    const verticalPadding = Math.max(
-      insets.top + 160,
-      insets.bottom + 96
-    );
-
-    return calculateCameraPosition(
-      incomingPoints,
-      width,
-      height,
-      verticalPadding
-    );
-  }, [
-    incomingPoints,
-    width,
-    height,
-    insets.top,
-    insets.bottom,
-  ]);
-
-  useEffect(() => {
-    console.log('Incoming points from Adventure:', incomingPoints);
-  }, [incomingPoints]);
+  const incomingPoints: TourStop[] = useMemo(() => parseTourStops(points), [points]);
 
   // The preview and navigation screens use the same Google navigation GPS feed.
   // Raw physical device GPS is never substituted with a Katoomba constant.
@@ -231,7 +94,7 @@ export default function Map() {
 
   useEffect(() => {
     let active = true;
-    if (!incomingPoints.length || !showHotels) {
+    if (!incomingPoints.length) {
       setAllTourHotels([]);
       return;
     }
@@ -246,89 +109,73 @@ export default function Map() {
       })
       .catch((error) => { if (active) { setAllTourHotels([]); setHotelMessage(String(error)); } });
     return () => { active = false; };
-  }, [incomingPoints, showHotels]);
+  }, [incomingPoints]);
+
+  // Activities come exclusively from GoDrivin's seeded DB, not Rezdy.
+  useEffect(() => {
+    let active = true;
+    if (!incomingPoints.length) { setAllTourActivities([]); return; }
+    getTourActivities(incomingPoints)
+      .then((items) => { if (active) setAllTourActivities(items); })
+      .catch((error) => {
+        if (active) setAllTourActivities([]);
+        console.warn('Database activities unavailable', error);
+      });
+    return () => { active = false; };
+  }, [incomingPoints]);
+
+  // Refresh server-verified bookings whenever the map becomes visible after checkout.
+  useFocusEffect(useCallback(() => {
+    let active = true;
+    getBookedHotelStates(userInfo?.email)
+      .then((states) => { if (active) setBookedHotels(states); })
+      .catch((error) => {
+        console.warn('Booking status could not be verified', error);
+        if (active) setBookedHotels({});
+      });
+    return () => { active = false; };
+  }, [userInfo?.email]));
+
+  const visibleActivities = useMemo(() =>
+    withinHotelRadius(allTourActivities, gpsLocation, hotelRadius, showActivities),
+    [allTourActivities, gpsLocation, hotelRadius, showActivities]);
 
   const visibleHotels = useMemo(() =>
     withinHotelRadius(allTourHotels, gpsLocation, hotelRadius, showHotels),
     [allTourHotels, gpsLocation, hotelRadius, showHotels]);
 
-  // Native marker updates are serialised to avoid stale pins during rapid GPS updates.
-  // Route clearing waits for this queue before rebuilding the POI markers.
-  useEffect(() => {
-    if (!mapViewController || !mapReady || !routeDrawn) return;
-    const controller = mapViewController;
-    let cancelled = false;
-    hotelUpdateQueue.current = hotelUpdateQueue.current.catch(() => {}).then(async () => {
-      if (cancelled) return;
-      const desired = new Set(visibleHotels.map((hotel) => `hotel-${hotel.code}`));
-      for (const old of displayedHotelIds.current) {
-        if (!desired.has(old)) {
-          await controller.removeMarker(old);
-          displayedHotelIds.current.delete(old);
-        }
-      }
-      for (const hotel of visibleHotels) {
-        if (cancelled) return;
-        const id = `hotel-${hotel.code}`;
-        if (displayedHotelIds.current.has(id)) continue;
+  const { waitForMarkerUpdates, resetAfterMapClear } = useHotelMarkers({
+    controller: mapViewController,
+    ready: mapReady && hotelLayerReady,
+    hotels: visibleHotels,
+    activities: visibleActivities,
+    bookedHotels,
+  });
 
-        // I had to add these 3 to fix "Could not update hotel markers: [TypeError: undefined is not a function]"
-        const numericPrice =
-          hotel.price == null || String(hotel.price).trim() === ""
-            ? null
-            : Number(hotel.price);
-        const validPrice =
-          numericPrice !== null && Number.isFinite(numericPrice)
-            ? numericPrice
-            : null;
-        const price = validPrice === null
-          ? 'Rate unavailable'
-          : `${hotel.currency || 'AUD'} ${validPrice.toFixed(0)}`;
-
-        try {
-          await controller.addMarker({
-            id, position: { lat: hotel.latitude, lng: hotel.longitude },
-            title: hotel.name, snippet: `${price} · tap to view`,
-            ...(Platform.OS === 'android'
-              ? {
-                  imgPath: `godrivin-hotel-price://${
-                    validPrice === null
-                      ? 'NA'
-                      : `${hotel.currency || 'AUD'}:${Math.round(
-                          Math.max(0, Math.min(99999, validPrice))
-                        )}`
-                  }`,
-                }
-              : {}),
-            anchor: { u: 0.5, v: 1 },
-          });
-        } catch (error) {
-          console.warn(`House + price hotel marker unavailable for ${hotel.code}; using default`, error);
-          await controller.addMarker({ id,
-            position: { lat: hotel.latitude, lng: hotel.longitude },
-            title: hotel.name, snippet: price });
-        }
-        displayedHotelIds.current.add(id);
-      }
-    }).catch((error) => console.warn('Could not update hotel markers:', error));
-    return () => { cancelled = true; };
-  }, [mapViewController, mapReady, routeDrawn, visibleHotels]);
-
-  const openHotel = useCallback((marker: Marker) => {
-    const hotel = visibleHotels.find((item) => `hotel-${item.code}` === marker.id);
+  const openMapMarker = useCallback((marker: { id: string }) => {
+    const activity = visibleActivities.find((item) => `activity-${item.id}` === marker.id);
+    if (activity) {
+      router.push({ pathname: '/activityDetail', params: {
+        name: activity.name,
+        description: activity.description,
+        price: activity.price == null ? '' : String(activity.price),
+        currency: activity.currency,
+        address: [activity.address, activity.city].filter(Boolean).join(', '),
+      } });
+      return;
+    }
+    const hotel = visibleHotels.find((item) => hotelMarkerId(item.code) === marker.id);
     if (!hotel) return;
     router.push({ pathname: '/hotelDetail', params: {
       hotelCode: hotel.code, hotelName: hotel.name,
       markerPrice: hotel.price == null ? '' : String(hotel.price),
       markerCurrency: hotel.currency ?? '', rateKey: hotel.rateKey ?? '',
-      roomName: hotel.roomName?.trim() || 'Standard King (demo)', checkIn: hotel.checkIn ?? '',
+      roomName: hotel.roomName ?? '', checkIn: hotel.checkIn ?? '',
       checkOut: hotel.checkOut ?? '',
     } });
-  }, [visibleHotels]);
-
+  }, [visibleHotels, visibleActivities]);
 
   const [routeCoords, setRouteCoords] = useState<LatLng[]>([]);
-
 
 
 
@@ -373,20 +220,11 @@ export default function Map() {
           })),
         );
 
-        console.log(
-          'Route coords loaded:',
-          coords.length,
-          'First:',
-          coords[0],
-          'Last:',
-          coords[coords.length - 1]
-        );
-
         if (isMounted) {
           setRouteCoords(coords);
         }
       } catch (err) {
-        console.log('Failed to load route:', err);
+        console.warn('Route preview failed; the map can still display hotels and tour stops.', err);
       }
     }
 
@@ -399,11 +237,7 @@ export default function Map() {
 
   // Add markers and route to the Google Navigation SDK MapView.
   useEffect(() => {
-    if (
-      !mapViewController ||
-      !mapReady ||
-      routeCoords.length < 2
-    ) {
+    if (!mapViewController || !mapReady) {
       return;
     }
 
@@ -412,11 +246,12 @@ export default function Map() {
 
     async function populateMap() {
       try {
-        // Wait for the map to finish clearing
-        setRouteDrawn(false);
-        await hotelUpdateQueue.current.catch(() => {});
-        displayedHotelIds.current.clear();
+        // Clear only after any pending native marker update has finished.
+        setHotelLayerReady(false);
+        await waitForMarkerUpdates();
+        if (cancelled) return;
         await controller.clearMapView();
+        resetAfterMapClear();
 
         if (cancelled) return;
 
@@ -426,7 +261,6 @@ export default function Map() {
           lng: coordinate.longitude,
         }));
 
-        console.log('Polyline points:', polylinePoints.length);
 
         // Check for invalid coordinates
         const invalidPoints = polylinePoints.filter(
@@ -437,24 +271,22 @@ export default function Map() {
             Math.abs(point.lng) > 180
         );
 
-        console.log('Invalid polyline points:', invalidPoints.length);
 
         if (invalidPoints.length > 0) {
-          console.log('Invalid points:', invalidPoints);
-          return;
+          console.warn('Invalid preview polyline; still showing tour stops and hotels.');
         }
 
-        // Add the route polyline
-        const polyline = await controller.addPolyline({
-          id: 'route',
-          points: polylinePoints,
-          color: '#0000ff',
-          width: 8,
-          visible: true,
-          zIndex: 10,
-        });
-
-        //console.log('Polyline added:', polyline);
+        // A missing/invalid polyline must not block POI or nearby-hotel pins.
+        if (polylinePoints.length >= 2 && invalidPoints.length === 0) {
+          await controller.addPolyline({
+            id: 'route',
+            points: polylinePoints,
+            color: MAP_THEME.navy,
+            width: 6,
+            visible: true,
+            zIndex: 10,
+          });
+        }
 
         if (cancelled) return;
 
@@ -474,16 +306,12 @@ export default function Map() {
           });
         }
 
-        console.log('Finished populating map');
-        if (!cancelled) setRouteDrawn(true);
 
-        // Check which polylines are actually registered
-        const polylines = await controller.getPolylines();
-
-        //console.log('Polylines currently on map:', polylines);
 
       } catch (err) {
         console.error('Failed to populate map:', err);
+      } finally {
+        if (!cancelled) setHotelLayerReady(true);
       }
     }
 
@@ -498,6 +326,8 @@ export default function Map() {
     mapReady,
     incomingPoints,
     routeCoords,
+    resetAfterMapClear,
+    waitForMarkerUpdates,
   ]);
 
 
@@ -506,52 +336,74 @@ export default function Map() {
     <View className="flex-1">
       <MapView
         style={{ flex: 1 }}
-        initialCameraPosition={initialCameraPosition}
-
-        onMapViewControllerCreated={(controller) => {
-          console.log('MapViewController created');
-          setMapViewController(controller);
+        initialCameraPosition={{
+          target: {
+            lat: incomingPoints[0]?.latitude ?? -33.7125,
+            lng: incomingPoints[0]?.longitude ?? 150.3119,
+          },
+          zoom: 12,
         }}
-        onMarkerClick={openHotel}
-        onMarkerInfoWindowTapped={openHotel}
-        onMapReady={() => {
-          console.log('Map is ready');
-          setMapReady(true);
-        }}
+        onMapViewControllerCreated={setMapViewController}
+        onMarkerClick={openMapMarker}
+        onMarkerInfoWindowTapped={openMapMarker}
+        onMapReady={() => setMapReady(true)}
       />
 
-      {/* Header - same style as adventureDetail.tsx */}
-      <View
+      {/* Floating back button */}
+      <TouchableOpacity
+        onPress={handleBackToAdventure}
         style={{
           position: 'absolute',
-          top: 0,
-          left: 0,
-          right: 0,
-          paddingTop: insets.top,
-          height: insets.top + 56,
-          backgroundColor: '#0B2E5C',
-          flexDirection: 'row',
+          top: insets.top + 12,
+          left: 16,
+          width: 40,
+          height: 40,
+          borderRadius: 20,
+          backgroundColor: 'rgba(255,255,255,0.9)',
+          justifyContent: 'center',
           alignItems: 'center',
-          paddingHorizontal: 16,
-          zIndex: 10,
+          shadowColor: '#000',
+          shadowOffset: { width: 0, height: 2 },
+          shadowOpacity: 0.15,
+          shadowRadius: 4,
+          elevation: 4,
         }}
       >
-        <TouchableOpacity
-          onPress={handleBackToAdventure}
-          className="w-16 z-10"
-        >
-          <Text className="font-gothic text-white text-base">
-            Back
-          </Text>
-        </TouchableOpacity>
+        <Ionicons
+          name="arrow-back"
+          size={22}
+          color="#0B2E5C"
+        />
+      </TouchableOpacity>
 
-        <Text
-          pointerEvents="none"
-          className="font-gothic-bold text-white text-lg flex-1 text-center -ml-16"
+      {/* Trip name pill next to the back button */}
+      {tripName ? (
+        <View
+          style={{
+            position: 'absolute',
+            top: insets.top + 12,
+            left: 64,
+            right: 16,
+            height: 40,
+            borderRadius: 20,
+            backgroundColor: 'rgba(255,255,255,0.9)',
+            justifyContent: 'center',
+            paddingHorizontal: 14,
+            shadowColor: '#000',
+            shadowOffset: { width: 0, height: 2 },
+            shadowOpacity: 0.15,
+            shadowRadius: 4,
+            elevation: 4,
+          }}
         >
-          {tripName || 'Map'}
-        </Text>
-      </View>
+          <Text
+            className="font-gothic-bold text-[#0B2E5C] text-sm"
+            numberOfLines={1}
+          >
+            {tripName}
+          </Text>
+        </View>
+      ) : null}
 
       <View style={{ position: 'absolute', top: insets.top + 62, left: 12, right: 12,
         backgroundColor: 'rgba(255,255,255,0.96)', borderRadius: 14, padding: 10,
@@ -571,9 +423,18 @@ export default function Map() {
             <Text style={{ color: '#0B2E5C', fontWeight: '600' }}>{km} km</Text>
           </TouchableOpacity>)}
         </View>}
+        <View style={{ flexDirection: 'row', marginTop: 8, justifyContent: 'space-between', alignItems: 'center' }}>
+          <Text style={{ fontWeight: '700', color: MAP_THEME.navy }}>Activities from GoDrivin DB</Text>
+          <TouchableOpacity onPress={() => setShowActivities((current) => !current)}
+            accessibilityRole="switch" accessibilityState={{ checked: showActivities }}
+            style={{ padding: 7, borderRadius: 8, backgroundColor: showActivities ? MAP_THEME.yellow : '#e2e8f0' }}>
+            <Text style={{ fontWeight: '700', color: MAP_THEME.navy }}>{showActivities ? 'ON' : 'OFF'}</Text>
+          </TouchableOpacity>
+        </View>
         <Text style={{ marginTop: 5, color: '#64748b', fontSize: 11 }}>
           {gpsLocation ? `${visibleHotels.length} nearby · ${gpsMode === 'simulated' ? 'Simulated' : 'Live'} GPS` :
             'Waiting for a valid GPS position…'}
+          {showActivities ? ` · ${visibleActivities.length} activities` : ''}
           {showHotels && hotelMessage ? ` · ${hotelMessage}` : ''}
         </Text>
         <TouchableOpacity onPress={() => setGpsMode(gpsMode === 'simulated' ? 'real' : 'simulated')}
@@ -593,6 +454,7 @@ export default function Map() {
                 points: JSON.stringify(incomingPoints),
                 hotelRadius: String(hotelRadius),
                 showHotels: String(showHotels),
+                showActivities: String(showActivities),
                 initialGpsMode: gpsMode,
               },
             })
@@ -604,7 +466,7 @@ export default function Map() {
             right: 20,
             height: 52,
             borderRadius: 26,
-            backgroundColor: '#FFBD00',
+            backgroundColor: MAP_THEME.yellow,
             justifyContent: 'center',
             alignItems: 'center',
             elevation: 5,

@@ -17,6 +17,8 @@ from rezdy.views import (
     hotel_detail_view,
 )
 from rezdy.get_hotelbeds_hotels import get_hotelbeds_hotels
+from rezdy.get_activities import get_activities, get_tour_activities
+from payments.booking_status import confirmed_hotel_markers
 from rezdy.databaseHotels import allHotels, hotelMapLocations, hotelDetails
 
 from authenticator.views import (
@@ -47,6 +49,10 @@ urlpatterns = [
     path("api/all-hotels/", allHotels),
     path("api/hotel-map-locations/", hotelMapLocations), # to get hotel info from DB for nav-map pins
     path("api/hotel-details/<int:code>/", hotelDetails), # to get hotel info for hotelDetail.tsx screen
+
+    path("api/activities/", get_activities),
+    path("api/activities/tour/", get_tour_activities),
+    path("api/hotels/booking-status/", confirmed_hotel_markers),
 
     path("api/venues/", venues),
     path("api/hotels/nearby/", hotels_nearby),

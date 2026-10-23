@@ -12,7 +12,9 @@
     "ios": "expo run:ios",
     "web": "expo start --web",
     "lint": "expo lint",
-    "postinstall": "node ./scripts/patch-navigation-sdk-price-pins.js"
+    "test:nav": "node --experimental-strip-types --test tests/*.test.mjs",
+    "postinstall": "node ./scripts/patch-navigation-sdk-price-pins.js",
+    "test:markers": "node --test tests/marker-features.test.cjs"
   },
   "dependencies": {
     "@expo/vector-icons": "^15.0.3",

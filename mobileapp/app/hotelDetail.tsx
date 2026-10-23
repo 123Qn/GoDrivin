@@ -201,10 +201,15 @@ export default function HotelDetailScreen() {
     );
   }
 
-  const priceText =
-    hotel.price == null
-      ? 'Unable to get price.'
-      : `${hotel.currency ?? ''} $${hotel.price.toFixed(2)}`;
+    const rawPrice = hotel.price;
+
+    const numericPrice =
+      hotel.price == null ? NaN : Number(hotel.price);
+
+    const priceText =
+      Number.isFinite(numericPrice) && numericPrice > 0
+        ? `${hotel.currency ?? 'AUD'} ${numericPrice.toFixed(2)}`
+        : 'Unable to get price.';
 
   
   // Get today's date
