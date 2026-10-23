@@ -154,7 +154,6 @@ def _available_prices(codes: list[str], check_in: str, check_out: str, adults: i
             continue
 
         item['availabilityConfirmed'] = True
-        item['availabilityConfirmed'] = bool(item.get('rateKey'))
         result[item['code']] = item
     return result
 
@@ -205,7 +204,6 @@ def hotels_for_tour(points: list[tuple[float, float]], check_in: str | None = No
     # Normalised input is part of cache key. One Hotelbeds call per unique tour/date/group.
     key_data = [points, check_in, check_out, adults, hotelbeds.configured()]
     key = 'tour-hotel-v3:' + hashlib.sha256(json.dumps(key_data).encode()).hexdigest()
-    key = 'tour-hotel-v2:' + hashlib.sha256(json.dumps(key_data).encode()).hexdigest()
     cached = cache.get(key)
     if cached is not None:
         return cached
@@ -255,13 +253,6 @@ def hotels_for_tour(points: list[tuple[float, float]], check_in: str | None = No
 
             item['checkIn'] = check_in
             item['checkOut'] = check_out
-        if match:
-            for field in ('price', 'currency', 'rateKey', 'rateType', 'roomName',
-                          'checkIn', 'checkOut', 'availabilityConfirmed'):
-                item[field] = match.get(field)
-            item['source'] = 'hotelbeds-availability'
-        else:
-            item['checkIn'], item['checkOut'] = check_in, check_out
 
     # Keep last fetched live-only hotel summaries available to the detail screen;
     # the content cache should ultimately be populated for that destination.
