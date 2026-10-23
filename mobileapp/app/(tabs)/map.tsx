@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Platform, View, Text, TouchableOpacity } from 'react-native';
 import {
   MapView,
@@ -17,7 +17,7 @@ import { useAuth } from '@/context/AuthContext';
 import { useHotelMarkers } from '@/hooks/useHotelMarkers';
 import { hotelMarkerId } from '@/services/hotelMarkers';
 import { MAP_THEME } from '@/constants/mapTheme';
-import { parseTourStops, type TourStop } from '@/services/navigationRoute';
+import { parseTourStops, poiLabelImagePath, type TourStop } from '@/services/navigationRoute';
 import { withinHotelRadius, pointFromNavigationEvent,
   DEFAULT_HOTEL_RADIUS, HOTEL_RADII, type GpsPoint, type HotelRadius } from '@/services/hotelGeo';
 import { request, PERMISSIONS, RESULTS } from 'react-native-permissions';
@@ -38,6 +38,7 @@ export default function Map() {
     useState<MapViewController | null>(null);
 
   const [mapReady, setMapReady] = useState(false);
+  const [poiMarkersReady, setPoiMarkersReady] = useState(false);
   const [hotelLayerReady, setHotelLayerReady] = useState(true);
   const [hotelRadius, setHotelRadius] = useState<HotelRadius>(DEFAULT_HOTEL_RADIUS);
   const [showHotels, setShowHotels] = useState(true);
@@ -176,6 +177,7 @@ export default function Map() {
   }, [visibleHotels, visibleActivities]);
 
   const [routeCoords, setRouteCoords] = useState<LatLng[]>([]);
+  const poiZoomUpdateActive = useRef(false);
 
 
 
@@ -246,6 +248,7 @@ export default function Map() {
 
     async function populateMap() {
       try {
+        setPoiMarkersReady(false);
         // Clear only after any pending native marker update has finished.
         setHotelLayerReady(false);
         await waitForMarkerUpdates();
@@ -302,11 +305,12 @@ export default function Map() {
               lat: point.latitude,
               lng: point.longitude,
             },
-            title: point.name,
+            imgPath: poiLabelImagePath(point.name, 12),
+            anchor: { u: 0.5, v: 0.5 },
           });
         }
 
-
+        if (!cancelled) setPoiMarkersReady(true);
 
       } catch (err) {
         console.error('Failed to populate map:', err);
@@ -329,6 +333,44 @@ export default function Map() {
     resetAfterMapClear,
     waitForMarkerUpdates,
   ]);
+
+  useEffect(() => {
+    if (!mapViewController || !mapReady || !poiMarkersReady || !incomingPoints.length) return;
+
+    const controller = mapViewController;
+    let active = true;
+    let updating = false;
+    let lastZoomLevel = 12;
+    const updatePoiMarkerZoom = async () => {
+      if (!active || updating || poiZoomUpdateActive.current) return;
+      updating = true;
+      poiZoomUpdateActive.current = true;
+      try {
+        const camera = await controller.getCameraPosition();
+        const zoomLevel = Math.round(camera.zoom ?? lastZoomLevel);
+        if (zoomLevel !== lastZoomLevel) {
+          await Promise.all(incomingPoints.map((point, index) => controller.addMarker({
+            id: `incoming-${index}`,
+            position: { lat: point.latitude, lng: point.longitude },
+            imgPath: poiLabelImagePath(point.name, zoomLevel),
+            anchor: { u: 0.5, v: 0.5 },
+          })));
+          lastZoomLevel = zoomLevel;
+        }
+      } catch (error) {
+        console.warn('Could not scale POI labels with map zoom:', error);
+      } finally {
+        updating = false;
+        poiZoomUpdateActive.current = false;
+      }
+    };
+    const timer = setInterval(updatePoiMarkerZoom, 500);
+
+    return () => {
+      active = false;
+      clearInterval(timer);
+    };
+  }, [mapViewController, mapReady, poiMarkersReady, incomingPoints]);
 
 
 

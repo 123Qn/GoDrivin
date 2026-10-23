@@ -52,9 +52,17 @@ function patchNavigationSdkPricePins(projectRoot = process.cwd()) {
   private static final String GODRIVIN_HOTEL_PRICE_PREFIX = "godrivin-hotel-price://";
   private static final String GODRIVIN_HOTEL_BOOKED_PREFIX = "godrivin-hotel-booked://";
   private static final String GODRIVIN_ACTIVITY_PREFIX = "godrivin-activity://";
+  private static final String GODRIVIN_POI_LABEL_PREFIX = "godrivin-poi-label://";
 
   private BitmapDescriptor resolveGoDrivinMarkerIcon(String imagePath) {
     if (imagePath != null) {
+      if (imagePath.startsWith(GODRIVIN_POI_LABEL_PREFIX)) {
+        String labelAndZoom = imagePath.substring(GODRIVIN_POI_LABEL_PREFIX.length());
+        int separator = labelAndZoom.indexOf('/');
+        int zoom = separator > 0 ? Integer.parseInt(labelAndZoom.substring(0, separator)) : 12;
+        String label = Uri.decode(separator > 0 ? labelAndZoom.substring(separator + 1) : labelAndZoom);
+        return BitmapDescriptorFactory.fromBitmap(createGoDrivinPoiLabelBitmap(label, zoom));
+      }
       if (imagePath.startsWith(GODRIVIN_HOTEL_PRICE_PREFIX)) {
         return BitmapDescriptorFactory.fromBitmap(
             createGoDrivinMarkerBitmap(imagePath.substring(GODRIVIN_HOTEL_PRICE_PREFIX.length()), false, false));
@@ -69,6 +77,46 @@ function patchNavigationSdkPricePins(projectRoot = process.cwd()) {
       }
     }
     return BitmapDescriptorFactory.fromAsset(imagePath);
+  }
+
+  private Bitmap createGoDrivinPoiLabelBitmap(String label, int zoom) {
+    Activity activity = activitySupplier != null ? activitySupplier.get() : null;
+    float density = activity != null ? activity.getResources().getDisplayMetrics().density : 1.0f;
+    float scale = Math.max(0.65f, Math.min(1.8f, (float)Math.pow(1.15, zoom - 12)));
+    float maxWidth = 180.0f * density * scale;
+    float borderWidth = Math.max(1.0f, density * scale);
+    Paint textPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    textPaint.setColor(Color.rgb(18, 54, 93));
+    textPaint.setTextAlign(Paint.Align.CENTER);
+    textPaint.setTypeface(Typeface.create(Typeface.DEFAULT, Typeface.BOLD));
+    textPaint.setTextSize(10.0f * density * scale);
+    String text = label == null ? "" : label.trim();
+    float maxTextWidth = maxWidth - borderWidth * 2;
+    if (textPaint.measureText(text) > maxTextWidth) {
+      while (!text.isEmpty() && textPaint.measureText(text + "…") > maxTextWidth) {
+        text = text.substring(0, text.length() - 1);
+      }
+      text += "…";
+    }
+    Paint.FontMetrics metrics = textPaint.getFontMetrics();
+    int width = Math.max(1, (int)Math.ceil(textPaint.measureText(text) + borderWidth * 2));
+    int height = Math.max(1, (int)Math.ceil(metrics.descent - metrics.ascent + borderWidth * 2));
+    Bitmap bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888);
+    Canvas canvas = new Canvas(bitmap);
+    float cornerRadius = 2.0f * density * scale;
+    RectF bounds = new RectF(borderWidth / 2, borderWidth / 2,
+        width - borderWidth / 2, height - borderWidth / 2);
+    Paint background = new Paint(Paint.ANTI_ALIAS_FLAG);
+    background.setColor(Color.WHITE);
+    canvas.drawRoundRect(bounds, cornerRadius, cornerRadius, background);
+    Paint border = new Paint(Paint.ANTI_ALIAS_FLAG);
+    border.setColor(Color.rgb(18, 54, 93));
+    border.setStyle(Paint.Style.STROKE);
+    border.setStrokeWidth(borderWidth);
+    canvas.drawRoundRect(bounds, cornerRadius, cornerRadius, border);
+    float baseline = height / 2.0f - (metrics.ascent + metrics.descent) / 2.0f;
+    canvas.drawText(text, width / 2.0f, baseline, textPaint);
+    return bitmap;
   }
 
   /** Compact GoDrivin pins: house + rate, booked house/check + rate, or Ferris wheel + demo price. */
@@ -117,7 +165,7 @@ function patchNavigationSdkPricePins(projectRoot = process.cwd()) {
     pointer.lineTo(width / 2.0f + 5 * density, bubbleHeight - density);
     pointer.lineTo(width / 2.0f, bubbleHeight + pointerHeight);
     pointer.close();
-    canvas.drawPath(pointer, yellow);
+    canvas.drawPath(pointer, background);
 
     Paint foreground = new Paint(Paint.ANTI_ALIAS_FLAG);
     foreground.setColor(booked ? yellowColor : navyColor);
@@ -189,6 +237,7 @@ function patchNavigationSdkPricePins(projectRoot = process.cwd()) {
     'android.graphics.Color', 'android.graphics.Paint',
     'android.graphics.Path', 'android.graphics.RectF',
     'android.graphics.Typeface',
+    'android.net.Uri',
   ];
   const missingImports = graphicsImports
     .filter((name) => !source.includes(`import ${name};`))
