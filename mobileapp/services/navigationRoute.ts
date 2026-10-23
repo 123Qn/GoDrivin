@@ -5,6 +5,11 @@ export type TourStop = {
   longitude: number;
 };
 
+export function poiLabelImagePath(name: string, zoomLevel = 12): string {
+  const zoom = Number.isFinite(zoomLevel) ? Math.round(zoomLevel) : 12;
+  return `godrivin-poi-label://${zoom}/${encodeURIComponent(name)}`;
+}
+
 export function parseTourStops(raw?: string): TourStop[] {
   if (!raw) return [];
   try {

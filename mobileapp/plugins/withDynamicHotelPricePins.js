@@ -5,6 +5,9 @@ const {
 const {
   patchNavigationSdkPricePins,
 } = require('../scripts/patch-navigation-sdk-price-pins');
+const {
+  patchNavigationSdkPoiLabels,
+} = require('../scripts/patch-navigation-sdk-poi-labels');
 
 function withNavigationDesugaring(config) {
   return withAppBuildGradle(config, (modConfig) => {
@@ -38,7 +41,7 @@ function withNavigationDesugaring(config) {
 }
 
 function withDynamicHotelPricePinPatch(config) {
-  return withDangerousMod(config, [
+  config = withDangerousMod(config, [
     'android',
     async (modConfig) => {
       patchNavigationSdkPricePins(modConfig.modRequest.projectRoot);
@@ -63,6 +66,13 @@ function withDynamicHotelPricePinPatch(config) {
       }
 
       console.log('[GoDrivin] Compact GoDrivin house + $ price marker renderer enabled');
+      return modConfig;
+    },
+  ]);
+  return withDangerousMod(config, [
+    'ios',
+    async (modConfig) => {
+      patchNavigationSdkPoiLabels(modConfig.modRequest.projectRoot);
       return modConfig;
     },
   ]);
