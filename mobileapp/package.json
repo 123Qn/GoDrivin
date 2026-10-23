@@ -6,7 +6,7 @@
     "predev": "node ./scripts/detect-ip.js",
     "start": "node ./scripts/detect-ip.js && expo start",
     "reset-project": "node ./scripts/reset-project.js",
-    "preandroid": "node ./scripts/detect-ip.js",
+    "preandroid": "node ./scripts/detect-ip.js && node ./scripts/patch-navigation-sdk-price-pins.js && node ./scripts/verify-native-marker-patch.js",
     "android": "expo run:android",
     "preios": "node ./scripts/detect-ip.js",
     "ios": "expo run:ios",

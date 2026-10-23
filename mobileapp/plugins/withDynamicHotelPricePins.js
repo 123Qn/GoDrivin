@@ -17,10 +17,18 @@ function withNavigationDesugaring(config) {
       );
     }
 
-    if (!source.includes('desugar_jdk_libs_nio')) {
+    // The Navigation SDK/reCAPTCHA AAR metadata requires desugar JDK libs 2.1.3+.
+    // Update an existing generated Gradle entry as well as fresh prebuilds.
+    const desugaringDependency =
+      "coreLibraryDesugaring 'com.android.tools:desugar_jdk_libs_nio:2.1.5'";
+    const existingDependency =
+      /coreLibraryDesugaring\s+['"]com\.android\.tools:desugar_jdk_libs_nio:[^'"]+['"]/g;
+    if (existingDependency.test(source)) {
+      source = source.replace(existingDependency, desugaringDependency);
+    } else {
       source = source.replace(
         /dependencies\s*\{/,
-        "dependencies {\n    coreLibraryDesugaring 'com.android.tools:desugar_jdk_libs_nio:2.0.4'",
+        `dependencies {\n    ${desugaringDependency}`,
       );
     }
 

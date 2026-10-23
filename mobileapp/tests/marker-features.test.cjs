@@ -106,3 +106,16 @@ test('missing native bitmap renderer falls back to a tappable activity marker', 
   assert.equal(added[0].imgPath, undefined);
   assert.equal(drawn.size, 1);
 });
+
+
+test('native Java bitmap patch uses a declared Paint for its marker pointer', () => {
+  const script = fs.readFileSync(path.join(__dirname, '../scripts/patch-navigation-sdk-price-pins.js'), 'utf8');
+  assert.match(script, /canvas\.drawPath\(pointer, background\);/);
+  assert.doesNotMatch(script, /canvas\.drawPath\(pointer, yellow\);/);
+});
+
+test('Expo Android Gradle plugin uses desugar_jdk_libs_nio 2.1.5 or later', () => {
+  const script = fs.readFileSync(path.join(__dirname, '../plugins/withDynamicHotelPricePins.js'), 'utf8');
+  assert.match(script, /desugar_jdk_libs_nio:2\.1\.5/);
+  assert.doesNotMatch(script, /desugar_jdk_libs_nio:2\.0\.4/);
+});
