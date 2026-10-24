@@ -69,7 +69,8 @@ INSTALLED_APPS = [
     'allauth.socialaccount.providers.facebook',
     'rezdy',
     'authenticator',
-    'payments'
+    'payments',
+    'django_ratelimit',
 ]
 
 #Please run python -m pip install djangorestframework for REST API.
@@ -77,6 +78,7 @@ INSTALLED_APPS = [
 MIDDLEWARE = [
     'corsheaders.middleware.CorsMiddleware',
     'django.middleware.security.SecurityMiddleware',
+    'backend.ratelimit_middleware.ApiRateLimitMiddleware',
     'django.contrib.sessions.middleware.SessionMiddleware',
     'django.middleware.common.CommonMiddleware',
     'django.middleware.csrf.CsrfViewMiddleware',
@@ -120,6 +122,17 @@ DATABASES = {
         "PORT": "5432",
     }
 }
+
+# Cache shared by all Django processes (used by django-ratelimit).
+CACHES = {
+    "default": {
+        "BACKEND": "django.core.cache.backends.db.DatabaseCache",
+        "LOCATION": "django_cache",
+    }
+}
+RATELIMIT_USE_CACHE = "default"
+# DatabaseCache has no atomic increment: counts may be off by one under heavy load.
+SILENCED_SYSTEM_CHECKS = ["django_ratelimit.E003", "django_ratelimit.W001"]
 
 
 # Password validation
