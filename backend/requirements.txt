@@ -25,3 +25,4 @@ stripe==15.6.1
 typing_extensions==4.16.0
 tzdata==2026.3
 urllib3==2.7.0
+django-ratelimit==4.1.0
