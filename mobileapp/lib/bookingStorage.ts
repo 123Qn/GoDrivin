@@ -5,6 +5,7 @@ export type ReceivedBooking = {
   sessionId?: string;       // Stripe checkout capability; kept only in device SecureStore
   orderNumber: string;        // Go Drivin booking reference, e.g. "H4CU0V4"
   hotelReference: string;     // Hotelbeds reference ("" for demo hotels)
+  hotelCode?: string;
   hotelName: string;
   address: string;
   roomName: string;
@@ -57,6 +58,7 @@ export async function markBookingReceived(
   const booking: ReceivedBooking = {
     sessionId,
     orderNumber,
+    hotelCode: pending.hotelCode ?? '',
     // Demo hotels get "DEMO-..." from the backend: that is not a real hotel reference
     hotelReference:
       hotelReference && !hotelReference.startsWith('DEMO-') ? hotelReference : existing?.hotelReference ?? '',

@@ -486,14 +486,13 @@ export default function HotelBooking() {
               <View className="my-3.5 h-px bg-slate-100" />
 
               <View className="flex-row flex-wrap items-center">
-                {!!params.roomName && (
-                  <View className="mb-1 mr-2 flex-row items-center rounded-full bg-slate-100 px-3 py-1.5">
-                    <MaterialCommunityIcons name="bed-outline" size={14} color={NAVY} />
-                    <Text className="ml-1.5 font-gothic text-[12px] text-[#0B2E5C]" numberOfLines={1}>
-                      {params.roomName}
-                    </Text>
-                  </View>
-                )}
+                
+                <View className="mb-1 mr-2 flex-row items-center rounded-full bg-slate-100 px-3 py-1.5">
+                  <MaterialCommunityIcons name="bed-outline" size={14} color={NAVY} />
+                  <Text className="ml-1.5 font-gothic text-[12px] text-[#0B2E5C]" numberOfLines={1}>
+                    {params.roomName ? params.roomName : 'Standard King'} 
+                  </Text>
+                </View>
 
                 <View className="mb-1 flex-row items-center rounded-full bg-slate-100 px-3 py-1.5">
                   <MaterialCommunityIcons name="account-multiple-outline" size={14} color={NAVY} />

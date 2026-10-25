@@ -3,13 +3,12 @@ import { View, Text, TouchableOpacity } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useAuth } from '@/context/AuthContext';
 import { markBookingReceived } from '@/lib/bookingStorage';
+import { loadNavigationParams } from '@/services/navigationReturn';
 
 
-//
-// CHANGE STYLING TO USE TAILWIND!
-//
+const API_URL = process.env.EXPO_PUBLIC_API_URL; 
 
-const API_URL = process.env.EXPO_PUBLIC_API_URL; // ADDED
+
 
 
 export default function PaymentSuccessScreen() {
@@ -45,6 +44,34 @@ export default function PaymentSuccessScreen() {
     // ADDED: status of the confirmation email
     const [emailStatus, setEmailStatus] = useState('Sending confirmation email...');
     const requested = useRef(false);
+
+    const returnToMap = async () => {
+    try {
+        const savedParams = await loadNavigationParams();
+
+        console.log('Restoring navigation route:', {
+        tripName: savedParams?.tripName,
+        hasPoints: Boolean(savedParams?.points),
+        });
+
+        if (savedParams) {
+        router.dismissTo({
+            pathname: '/navigationMap',
+            params: savedParams,
+        });
+        } else {
+        console.warn(
+            'No saved navigation route found. Returning without parameters.'
+        );
+
+        router.dismissTo('/navigationMap');
+        }
+    } catch (error) {
+        console.error('Could not restore navigation route:', error);
+        router.dismissTo('/navigationMap');
+    }
+    };
+
 
     // The booking reference arrives in the link from the success page: save it straight away
     useEffect(() => {
@@ -129,7 +156,7 @@ export default function PaymentSuccessScreen() {
 
             <TouchableOpacity
                 className="self-start self-center bg-[#FFBD00] my-3 py-3 px-6 rounded-[20px]"
-                onPress={() => router.dismissTo('/navigationMap')}
+                onPress={() => { void returnToMap(); }}
             >
                 <Text className="font-gothic-bold text-[#12365D] text-[16px] tracking-[0.5px]">Return to Map</Text>
             </TouchableOpacity>
