@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
@@ -9,12 +9,13 @@ import {
   View,
   useWindowDimensions,
 } from 'react-native';
-import { Stack, router, useLocalSearchParams } from 'expo-router';
+import { Stack, router, useLocalSearchParams, useFocusEffect } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import ImageView from 'react-native-image-viewing';
 import { useAuth } from '../context/AuthContext';
-import { loadReceivedBookings } from '@/lib/bookingStorage';
+import {loadReceivedBookings, type ReceivedBooking} from '@/lib/bookingStorage';
+import { getBookedHotelStates } from '@/services/bookedHotels';
 
 import {
   getHotelDetail,
@@ -75,6 +76,31 @@ function formatHotelAddress(address: string): string {
   return `${trailingNumber} ${streetPart}`;
 }
 
+// helper function for matching bookings
+function bookingMatchesHotel(
+  booking: ReceivedBooking,
+  hotelCode: string,
+  hotelName: string,
+): boolean {
+  // Prefer matching by the unique hotel code.
+  if (booking.hotelCode) {
+    return String(booking.hotelCode) === String(hotelCode);
+  }
+
+  // Fallback for bookings saved before hotelCode was added.
+  return (
+    booking.hotelName.trim().toLowerCase() ===
+    hotelName.trim().toLowerCase()
+  );
+}
+
+function getLocalApiDate(date: Date): string {
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, '0');
+  const day = String(date.getDate()).padStart(2, '0');
+
+  return `${year}-${month}-${day}`;
+}
 
 
 export default function HotelDetailScreen() {
@@ -96,6 +122,10 @@ export default function HotelDetailScreen() {
   const [photoIndex, setPhotoIndex] = useState(0); // ADDED: which photo is showing
   const { width: screenWidth } = useWindowDimensions(); // ADDED: one photo = full screen width
   const { userInfo } = useAuth(); // used to find this user's saved bookings
+  const [receivedBookings, setReceivedBookings] = useState<ReceivedBooking[]>([]);
+  const [bookedState, setBookedState] = useState<'booked' | 'demo' | null>(null);
+  const [bookingCheckLoading, setBookingCheckLoading] = useState(true);
+  const [bookingCheckError, setBookingCheckError] = useState<string | null>(null);
   const [viewerVisible, setViewerVisible] = useState(false); // Added for image viewer
   const [viewerImageIndex, setViewerImageIndex] = useState(0);  // Added for image viewer
 
@@ -117,6 +147,10 @@ export default function HotelDetailScreen() {
       .then((data) => {
 
         if (active) {
+          const currentDate = new Date();
+          const nextDate = new Date(currentDate);
+          nextDate.setDate(currentDate.getDate() + 1);
+
           const parsedPrice =
             markerPrice != null && markerPrice.trim() !== ''
               ? Number(markerPrice)
@@ -135,8 +169,8 @@ export default function HotelDetailScreen() {
             currency: validMarkerPrice ? (markerCurrency || 'AUD') : data.currency,
             rateKey: rateKey || null,
             roomName: roomName || null,
-            checkIn: checkIn || data.checkIn,
-            checkOut: checkOut || data.checkOut,
+            checkIn: getLocalApiDate(currentDate),
+            checkOut: getLocalApiDate(nextDate),
           });
         }
       })
@@ -160,6 +194,57 @@ export default function HotelDetailScreen() {
     };
   }, [hotelCode, markerPrice, markerCurrency, rateKey, roomName, checkIn, checkOut]);
 
+  // Load confirmed bookings when the screen opens
+  useFocusEffect(
+    useCallback(() => {
+      let active = true;
+
+      setBookingCheckLoading(true);
+      setBookingCheckError(null);
+      setBookedState(null);
+      setReceivedBookings([]);
+
+      async function loadBookingDetails() {
+        try {
+          const [states, bookings] = await Promise.all([
+            getBookedHotelStates(userInfo?.email),
+            loadReceivedBookings(userInfo?.email),
+          ]);
+
+          if (!active) return;
+
+          // The backend confirms which hotel codes have bookings.
+          const status = states[String(hotelCode)] ?? null;
+
+          setBookedState(status);
+          setReceivedBookings(bookings);
+
+        } catch (error) {
+          console.warn(
+            'Failed to load booking information:',
+            error
+          );
+
+          if (active) {
+            setBookingCheckError(
+              'Unable to verify booking status. Please try again.'
+            );
+          }
+        } finally {
+          if (active) {
+            setBookingCheckLoading(false);
+          }
+        }
+      }
+
+      void loadBookingDetails();
+
+      return () => {
+        active = false;
+      };
+    }, [hotelCode, userInfo?.email])
+  );
+
   const header = {
     headerShown: true,
     headerTitle: hotelName || 'Hotel',
@@ -176,12 +261,12 @@ export default function HotelDetailScreen() {
     ),
   };
 
-  if (loading) {
+  if (loading || bookingCheckLoading) {
     return (
       <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: '#fff' }}>
         <Stack.Screen options={header} />
         <ActivityIndicator size="large" color="#0B2E5C" />
-        <Text style={{ marginTop: 12, color: '#64748b' }}>Loading hotel details…</Text>
+        <Text style={{ marginTop: 12, color: '#64748b' }}>Loading hotel and booking details…</Text>
       </View>
     );
   }
@@ -254,14 +339,51 @@ export default function HotelDetailScreen() {
   ];
 
   async function handleContinue() {
-  // Stop the user booking the same hotel for the same dates twice
+    // Do not proceed if booking status has not been verified.
+    if (bookingCheckLoading || bookingCheckError || bookedState) {
+      Alert.alert(
+        'Booking unavailable',
+        'Please verify existing bookings before continuing.'
+      );
+      return;
+    }
+
     const bookings = await loadReceivedBookings(userInfo?.email);
-    const alreadyBooked = bookings.some(
-      (b) => b.hotelName === hotel!.name && b.checkIn === formatDate(today)
+
+    const selectedCheckIn =
+      hotel!.checkIn ?? formatApiDate(today);
+
+    const selectedCheckOut =
+      hotel!.checkOut ?? formatApiDate(tomorrow);
+
+    const normalizeDate = (value: string): string => {
+      const trimmed = value.trim();
+
+      // Convert DD/MM/YYYY into YYYY-MM-DD.
+      const match = trimmed.match(
+        /^(\d{2})\/(\d{2})\/(\d{4})$/
+      );
+
+      return match
+        ? `${match[3]}-${match[2]}-${match[1]}`
+        : trimmed;
+    };
+
+    const alreadyBooked = bookings.some((booking) =>
+      bookingMatchesHotel(
+        booking,
+        String(hotelCode),
+        hotel!.name
+      ) &&
+      normalizeDate(booking.checkIn) === normalizeDate(selectedCheckIn) &&
+      normalizeDate(booking.checkOut) === normalizeDate(selectedCheckOut)
     );
 
     if (alreadyBooked) {
-      Alert.alert('Already booked', 'You already have a booking at this hotel for these dates.');
+      Alert.alert(
+        'Already booked',
+        'You already have a booking at this hotel for these dates.'
+      );
       return;
     }
 
@@ -288,6 +410,14 @@ export default function HotelDetailScreen() {
   const viewerImages = photos.map((url) => ({
     uri: url,
   }));
+
+  const matchingBookings = receivedBookings.filter((booking) =>
+    bookingMatchesHotel(
+      booking,
+      String(hotelCode),
+      hotel.name
+    )
+  );
 
   return (
     <View style={{ flex: 1, backgroundColor: '#fff' }}>
@@ -399,116 +529,279 @@ export default function HotelDetailScreen() {
             )}
 
 
-            {/* Room selection */}
-            <View style={{ marginTop: 18 }}>
 
-              <Text
-                style={{
-                  fontSize: 18,
-                  fontWeight: '800',
-                  color: '#0B2E5C',
-                  marginBottom: 12,
-                }}
-              >
-                Select a room:
-              </Text>
 
-              {/* Selected room */}
+            {/* Conditional to either display booking info if this hotel has a booking, or the room selection UI elements */}
+
+            {bookingCheckError ? (
+
+              // Booking status couldn't be verified.
               <View
                 style={{
-                  flexDirection: 'row',
-                  alignItems: 'flex-start',
-                  backgroundColor: '#fff7d6',
+                  marginTop: 20,
+                  padding: 16,
                   borderRadius: 12,
-                  borderWidth: 2,
-                  borderColor: '#0B2E5C',
-                  padding: 14,
+                  backgroundColor: '#fef2f2',
                 }}
               >
-                <Ionicons
-                  name="radio-button-on"
-                  size={24}
-                  color="#0B2E5C"
-                  style={{ marginRight: 12, marginTop: 4 }}
-                />
-
-                <View style={{ flex: 1 }}>
-                  <Text
-                    style={{
-                      color: '#0B2E5C',
-                      fontWeight: '700',
-                      marginTop: 6,
-                    }}
-                  >
-                    {hotel.roomName 
-                      ? `${hotel.roomName}${hotel.roomName === 'Standard King (demo)' ? ', 2 Adults' : ''}` 
-                      : 'No rooms available.'}
-                  </Text>
-
-                  <Text
-                    style={{
-                      fontSize: 18,
-                      fontWeight: '800',
-                      color: '#0B2E5C',
-                    }}
-                  >
-                    {priceText}
-                  </Text>
-
-                  <Text style={{ color: '#475569', marginTop: 4 }}>
-                    {hotel.rateKey ? "Hotelbeds availability rate" : "(Demo price)"}
-                  </Text>
-
-                  {/* Check-in/check-out dates. Today and tomorrow for demo purposes*/}
-                  <Text style={{ color: '#475569', marginTop: 4 }}>
-                    {hotel.checkIn ?? formatApiDate(today)} → {hotel.checkOut ?? formatApiDate(tomorrow)}
-                  </Text>
-
-                </View>
-              </View>
-
-              {/* Disabled room option */}
-              <View
-                style={{
-                  flexDirection: 'row',
-                  alignItems: 'center',
-                  backgroundColor: '#f1f5f9',
-                  borderRadius: 12,
-                  borderWidth: 1,
-                  borderColor: '#e2e8f0',
-                  padding: 14,
-                  marginTop: 10,
-                  opacity: 0.65,
-                }}
-              >
-                <Ionicons
-                  name="radio-button-off"
-                  size={24}
-                  color="#94a3b8"
-                  style={{ marginRight: 12 }}
-                />
-
-                <Text
-                  style={{
-                    color: '#64748b',
-                    fontWeight: '600',
-                  }}
-                >
-                  No other room types available
+                <Text style={{ color: '#991b1b', fontWeight: '700' }}>
+                  {bookingCheckError}
+                </Text>
+                <Text style={{ color: '#64748b', marginTop: 8 }}>
+                  Please reopen this hotel to retry before making a new booking.
                 </Text>
               </View>
 
-            </View>
-            
+            ) : bookedState ? (
 
+              // Hotel has a confirmed booking.
+              <View
+                style={{
+                  marginTop: 24,
+                  padding: 18,
+                  backgroundColor: '#f0fdf4',
+                  borderRadius: 14,
+                  borderWidth: 1,
+                  borderColor: '#86efac',
+                }}
+              >
 
-            <TouchableOpacity
-              // disabled={!hotel.rateKey || hotel.price == null}  
-              onPress={handleContinue}
-              style={{ marginTop: 26, backgroundColor:  '#0B2E5C' , borderRadius: 12, paddingVertical: 16, alignItems: 'center' }}
-            >
-              <Text style={{ color: '#fff', fontWeight: '800', fontSize: 16 }}>Continue to booking</Text>
-            </TouchableOpacity>
+                <View
+                  style={{
+                    flexDirection: 'row',
+                    alignItems: 'center',
+                    marginBottom: 10,
+                  }}
+                >
+                  <Ionicons
+                    name="checkmark-circle"
+                    size={30}
+                    color="#16a34a"
+                    style={{ marginRight: 10 }}
+                  />
+
+                  <Text
+                    style={{
+                      fontSize: 20,
+                      fontWeight: '800',
+                      color: '#166534',
+                      flex: 1,
+                    }}
+                  >
+                    Booking confirmed!
+                  </Text>
+                </View>
+
+                <Text
+                  style={{
+                    color: '#166534',
+                    fontSize: 15,
+                    marginBottom: 16,
+                  }}
+                >
+                  {bookedState === 'demo'
+                    ? 'Your demo booking has been recorded for this hotel.'
+                    : "You've successfully made a booking for this hotel."}
+                </Text>
+
+                {matchingBookings.length > 0 ? (
+
+                  matchingBookings.map((booking, index) => (
+
+                    <View
+                      key={booking.sessionId ?? booking.orderNumber ?? String(index)}
+                      style={{
+                        backgroundColor: '#fff',
+                        borderRadius: 10,
+                        padding: 16,
+                        marginBottom: 12,
+                      }}
+                    >
+
+                      <Text
+                        style={{
+                          fontSize: 17,
+                          fontWeight: '800',
+                          color: '#0B2E5C',
+                          marginBottom: 12,
+                        }}
+                      >
+                        Your booking details
+                      </Text>
+
+                      <Text style={{ color: '#334155', marginBottom: 8 }}>
+                        <Text style={{ fontWeight: '700' }}>Room: </Text>
+                        {booking.roomName || 'Not specified'}
+                      </Text>
+
+                      <Text style={{ color: '#334155', marginBottom: 8 }}>
+                        <Text style={{ fontWeight: '700' }}>Check-in: </Text>
+                        {booking.checkIn || 'Not specified'}
+                      </Text>
+
+                      <Text style={{ color: '#334155', marginBottom: 8 }}>
+                        <Text style={{ fontWeight: '700' }}>Check-out: </Text>
+                        {booking.checkOut || 'Not specified'}
+                      </Text>
+
+                      <Text style={{ color: '#334155', marginBottom: 8 }}>
+                        <Text style={{ fontWeight: '700' }}>Total paid: </Text>
+                        {booking.total || 'Not available'}
+                      </Text>
+
+                      <Text style={{ color: '#334155', marginBottom: 8 }}>
+                        <Text style={{ fontWeight: '700' }}>Booking reference: </Text>
+                        {booking.orderNumber || 'Not available'}
+                      </Text>
+
+                      {!!booking.hotelReference && (
+                        <Text style={{ color: '#334155', marginBottom: 8 }}>
+                          <Text style={{ fontWeight: '700' }}>
+                            Hotelbeds reference:{' '}
+                          </Text>
+                          {booking.hotelReference}
+                        </Text>
+                      )}
+
+                    </View>
+                  ))
+
+                ) : (
+
+                  <Text style={{ color: '#166534' }}>
+                    Your booking is confirmed, but the receipt details
+                    could not be found in this device's saved bookings.
+                  </Text>
+
+                )}
+
+              </View>
+
+            ) : (
+
+              <>
+                {/* Room selection */}
+                  <View style={{ marginTop: 18 }}>
+
+                    <Text
+                      style={{
+                        fontSize: 18,
+                        fontWeight: '800',
+                        color: '#0B2E5C',
+                        marginBottom: 12,
+                      }}
+                    >
+                      Select a room:
+                    </Text>
+
+                    {/* Selected room */}
+                    <View
+                      style={{
+                        flexDirection: 'row',
+                        alignItems: 'flex-start',
+                        backgroundColor: '#fff7d6',
+                        borderRadius: 12,
+                        borderWidth: 2,
+                        borderColor: '#0B2E5C',
+                        padding: 14,
+                      }}
+                    >
+                      <Ionicons
+                        name="radio-button-on"
+                        size={24}
+                        color="#0B2E5C"
+                        style={{ marginRight: 12, marginTop: 4 }}
+                      />
+
+                      <View style={{ flex: 1 }}>
+                        <Text
+                          style={{
+                            color: '#920000',
+                            fontWeight: '700',
+                            marginTop: 6,
+                          }}
+                        >
+                          Exclusive offer!
+                        </Text>
+                        
+                        <Text
+                          style={{
+                            color: '#0B2E5C',
+                            fontWeight: '700',
+                            marginTop: 6,
+                          }}
+                        >
+                          {hotel.roomName ? hotel.roomName : 'Standard King, 2 Adults (demo room)'}
+                        </Text>
+
+                        <Text
+                          style={{
+                            fontSize: 18,
+                            fontWeight: '800',
+                            color: '#0B2E5C',
+                          }}
+                        >
+                          {priceText}
+                        </Text>
+
+                        <Text style={{ color: '#475569', marginTop: 4 }}>
+                          {hotel.rateKey ? "Hotelbeds availability rate" : "(Demo price)"}
+                        </Text>
+
+                        {/* Check-in/check-out dates. Today and tomorrow for demo purposes*/}
+                        <Text style={{ color: '#475569', marginTop: 4 }}>
+                          {hotel.checkIn ?? formatApiDate(today)} → {hotel.checkOut ?? formatApiDate(tomorrow)}
+                        </Text>
+
+                      </View>
+                    </View>
+
+                    {/* Disabled room option */}
+                    <View
+                      style={{
+                        flexDirection: 'row',
+                        alignItems: 'center',
+                        backgroundColor: '#f1f5f9',
+                        borderRadius: 12,
+                        borderWidth: 1,
+                        borderColor: '#e2e8f0',
+                        padding: 14,
+                        marginTop: 10,
+                        opacity: 0.65,
+                      }}
+                    >
+                      <Ionicons
+                        name="radio-button-off"
+                        size={24}
+                        color="#94a3b8"
+                        style={{ marginRight: 12 }}
+                      />
+
+                      <Text
+                        style={{
+                          color: '#64748b',
+                          fontWeight: '600',
+                        }}
+                      >
+                        No other room types available
+                      </Text>
+                    </View>
+
+                  </View>
+
+                <TouchableOpacity
+                  // disabled={!hotel.rateKey || hotel.price == null}  
+                  onPress={handleContinue}
+                  style={{ marginTop: 26, backgroundColor:  '#0B2E5C' , borderRadius: 12, paddingVertical: 16, alignItems: 'center' }}
+                >
+                  <Text style={{ color: '#fff', fontWeight: '800', fontSize: 16 }}>Continue to booking</Text>
+                </TouchableOpacity>
+
+              </>
+
+            )}
+
+        
           </View>
         </ScrollView>
       </SafeAreaView>

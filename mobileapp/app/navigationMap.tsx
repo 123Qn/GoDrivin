@@ -17,6 +17,8 @@ import { releaseNavigationSession } from '@/services/navigationCleanup';
 import { pointFromNavigationEvent, withinHotelRadius, HOTEL_RADII,
   DEFAULT_HOTEL_RADIUS, type GpsPoint, type HotelRadius } from '@/services/hotelGeo';
 
+import { saveNavigationParams } from '@/services/navigationReturn';
+
 import {
   CameraPerspective,
   DisplayOptions,
@@ -55,6 +57,7 @@ export default function NavigationMap() {
     useState<NavigationViewController | null>(null);
   const [mapViewController, setMapViewController] = useState<MapViewController | null>(null);
   const [mapReady, setMapReady] = useState(false);
+  const [markerRefreshKey, setMarkerRefreshKey] = useState(0);
   const [hasLocation, setHasLocation] = useState(false);
   const [isNavigationInitialized, setIsNavigationInitialized] = useState(false);
   const [allTourHotels, setAllTourHotels] = useState<HotelMapItem[]>([]);
@@ -85,9 +88,35 @@ export default function NavigationMap() {
     removeAllListeners,
     setOnArrival,
     setOnLocationChanged,
+    setOnRawLocationChanged,
   } = useNavigation();
 
   const selectedPoints = useMemo(() => parseTourStops(points), [points]);
+
+  // Save the active road trip so it can be restored after
+  // returning from Stripe Checkout via a deep link.
+  useEffect(() => {
+    if (!points || !selectedPoints.length) return;
+
+    void saveNavigationParams({
+      points,
+      tripName: tripName ?? '',
+      hotelRadius: String(hotelRadius),
+      showHotels: String(showHotels),
+      showActivities: String(showActivities),
+      initialGpsMode: gpsMode,
+    }).catch(error => {
+      console.error('Could not save navigation route:', error);
+    });
+  }, [
+    points,
+    selectedPoints.length,
+    tripName,
+    hotelRadius,
+    showHotels,
+    showActivities,
+    gpsMode,
+  ]);
 
   const hotels = useMemo(() =>
     withinHotelRadius(allTourHotels, gpsLocation, hotelRadius, showHotels),
@@ -106,6 +135,7 @@ export default function NavigationMap() {
     hotels.forEach((hotel) => byMarker.set(hotelMarkerId(hotel.code), hotel));
     return byMarker;
   }, [hotels]);
+
 
   // The Hotel Detail screen is pushed over navigation: it must NOT dispose this
   // session. Explicitly ending navigation or unmounting this screen does.
@@ -245,6 +275,10 @@ export default function NavigationMap() {
           lat: selectedPoints[0].latitude,
           lng: selectedPoints[0].longitude,
         });
+      } else {
+        // Real GPS: a simulated position left over from the preview map would
+        // otherwise hide the device location.
+        navigationController.simulator.stopLocationSimulation();
       }
 
       if (mounted.current) {
@@ -304,7 +338,7 @@ export default function NavigationMap() {
         advancingWaypoint.current = false;
       }
     });
-    setOnLocationChanged((event) => {
+    const onLocation = (event: unknown) => {
       const point = pointFromNavigationEvent(event);
       if (mounted.current && point) {
         setHasLocation(true);
@@ -313,7 +347,11 @@ export default function NavigationMap() {
           Math.abs(previous.latitude - point.latitude) < 0.00001 &&
           Math.abs(previous.longitude - point.longitude) < 0.00001 ? previous : point);
       }
-    });
+    };
+    setOnLocationChanged(onLocation);
+    // On a real device the road-snapped callback above only fires once a route
+    // exists; the raw GPS callback fires immediately, so guidance can start.
+    setOnRawLocationChanged(onLocation);
 
     return () => removeAllListeners();
   }, [
@@ -321,6 +359,7 @@ export default function NavigationMap() {
     removeAllListeners,
     setOnArrival,
     setOnLocationChanged,
+    setOnRawLocationChanged,
     gpsMode,
     simulationStarted,
     selectedPoints.length,
@@ -390,12 +429,24 @@ export default function NavigationMap() {
     return () => { active = false; };
   }, [userInfo?.email]));
 
+
+  useFocusEffect(
+    useCallback(() => {
+      // The existing navigation-resume effect handles the
+      // refresh after returning from a hotel booking.
+      if (!pausedForHotel.current) {
+        setMarkerRefreshKey(previous => previous + 1);
+      }
+    }, [])
+  );
+
   useHotelMarkers({
     controller: mapViewController,
     ready: mapReady,
     hotels,
     activities,
     bookedHotels,
+    refreshKey: markerRefreshKey,
   });
 
   const openMapItem = useCallback(
@@ -451,16 +502,32 @@ export default function NavigationMap() {
   useFocusEffect(
     useCallback(() => {
       if (!pausedForHotel.current) return;
+
       pausedForHotel.current = false;
+
       if (completed.current || stoppingSession.current) return;
 
-      navigationController.startGuidance().catch((error) =>
-        console.error('Could not resume guidance:', error),
-      );
+      let active = true;
+
+      // Resume guidance first, then redraw the native map markers.
+      void navigationController.startGuidance()
+        .catch((error) => {
+          console.error('Could not resume guidance:', error);
+        })
+        .finally(() => {
+          if (active) {
+            setMarkerRefreshKey(previous => previous + 1);
+          }
+        });
+
       if (gpsMode === 'simulated' && simulationStarted) {
         navigationController.simulator.resumeLocationSimulation();
         setSimulationPaused(false);
       }
+
+      return () => {
+        active = false;
+      };
     }, [navigationController, gpsMode, simulationStarted]),
   );
 
@@ -490,6 +557,9 @@ export default function NavigationMap() {
       setGpsMode(nextMode);
       setGpsLocation(null);
       setHasLocation(false);
+      // Re-route from the new position once the next GPS fix arrives.
+      hasStartedNavigation.current = false;
+      if (!completed.current) setNavigationPhase('waiting-gps');
 
       // Reset the movement simulation controls.
       setSimulationStarted(false);
@@ -539,7 +609,10 @@ export default function NavigationMap() {
           navigationHeaderPrimaryBackgroundColor: MAP_THEME.yellow,
           navigationHeaderDistanceValueTextColor: MAP_THEME.navy,
         }}
-        onMapReady={() => setMapReady(true)}
+        onMapReady={() => {
+          setMapReady(true);
+          setMarkerRefreshKey(previous => previous + 1);
+        }}
         onMarkerClick={openMapItem}
         onMarkerInfoWindowTapped={openMapItem}
         onNavigationViewControllerCreated={setNavigationViewController}
