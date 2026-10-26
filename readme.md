@@ -281,6 +281,32 @@ HOTELBEDS_TEST_MODE=1
 STRIPE_DEMO_MODE=1
 
 ```
+### Google Cloud Platform
+The following API keys are needed to be created using the Google Cloud Platform:
+
+__Google Route API (Overview Map Rendering Before Navigation SDK)__
+GOOGLE_ROUTES_API_KEY=
+
+__Recaptcha Enterprise (Service Account Required via Credentials)__
+GOOGLE_APPLICATION_CREDENTIALS=[path to json file]
+
+__Recaptcha Enterprise key obtained from the Recaptcha Enterprise Dashboard__
+RECAPTCHA_ANDROID_KEY=
+RECAPTCHA_IOS_KEY=
+EXPO_PUBLIC_RECAPTCHA_ANDROID_SITE_KEY=[Same as Android Key]
+EXPO_PUBLIC_RECAPTCHA_IOS_SITE_KEY=[Same as IOS Key]
+
+
+__Project ID Obtained fron Google Cloud Platform Dashboard__
+GCP_PROJECT_ID=
+
+__Google Places API__
+EXPO_PUBLIC_GOOGLE_PLACES_API_KEY=
+
+
+```
+
+```
 
 
 ### `/mobileapp/.env` example:
