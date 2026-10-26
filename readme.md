@@ -250,6 +250,7 @@ These API keys need to be replaced by Go Drivin's own API keys.
 ### `/backend/.env` example:
 
 ```
+REZDY_API_KEY= 
 STRIPE_SECRET_KEY=
 STRIPE_PUBLISHABLE_KEY=
 STRIPE_WEBHOOK_SECRET=
