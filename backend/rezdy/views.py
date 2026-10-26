@@ -37,7 +37,7 @@ def rezdy_test(request):
     url = "https://api.rezdy-staging.com/v1/products/marketplace"
 
     headers = {
-        "apiKey": os.environ["REZDY_API_KEY"]
+        "apiKey": os.getenv("REZDY_API_KEY")
     }
 
     response = requests.get(url, headers=headers)
