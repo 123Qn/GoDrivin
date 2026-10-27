@@ -99,6 +99,8 @@ test('native Java SDK patch is idempotent and includes map marker renderers', ()
     assert.match(once, /godrivin-poi-label:\/\//);
     assert.match(once, /createGoDrivinPoiLabelBitmap/);
     assert.match(once, /cornerRadius = 2\.0f \* density \* scale/);
+    assert.match(once, /horizontalPadding = 3\.0f \* density \* scale/);
+    assert.match(once, /verticalPadding = 1\.0f \* density \* scale/);
     assert.match(once, /canvas\.drawRoundRect\(bounds, cornerRadius, cornerRadius, background\)/);
     assert.match(once, /canvas\.drawRoundRect\(bounds, cornerRadius, cornerRadius, border\)/);
     assert.doesNotMatch(once, /setShadowLayer/);
@@ -122,6 +124,8 @@ test('native iOS SDK patch is idempotent and renders dynamic POI labels', () => 
     assert.match(once, /godrivin-poi-label:\/\//);
     assert.match(once, /GoDrivinPOILabelImage\(imgPath\)/);
     assert.match(once, /cornerRadius = 2\.0 \* scale/);
+    assert.match(once, /horizontalPadding = 3\.0 \* scale/);
+    assert.match(once, /verticalPadding = 1\.0 \* scale/);
     assert.match(once, /UIBezierPath bezierPathWithRoundedRect:borderRect cornerRadius:cornerRadius/);
     assert.match(once, /\[box fill\]/);
     assert.match(once, /\[box stroke\]/);
