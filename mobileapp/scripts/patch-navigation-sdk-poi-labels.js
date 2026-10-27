@@ -47,7 +47,9 @@ static UIImage *GoDrivinPOILabelImage(NSString *imagePath) {
   UIFont *font = [UIFont boldSystemFontOfSize:10.0 * scale];
   NSDictionary *attributes = @{ NSFontAttributeName: font, NSForegroundColorAttributeName: [UIColor colorWithRed:18.0 / 255.0 green:54.0 / 255.0 blue:93.0 / 255.0 alpha:1.0] };
   CGFloat borderWidth = MAX(1.0, scale);
-  CGFloat maxTextWidth = 180.0 * scale - borderWidth * 2.0;
+  CGFloat horizontalPadding = 3.0 * scale;
+  CGFloat verticalPadding = 1.0 * scale;
+  CGFloat maxTextWidth = 180.0 * scale - 2.0 * (borderWidth + horizontalPadding);
   CGSize measured = [label sizeWithAttributes:attributes];
   if (measured.width > maxTextWidth) {
     NSMutableString *shortLabel = [label mutableCopy];
@@ -58,8 +60,8 @@ static UIImage *GoDrivinPOILabelImage(NSString *imagePath) {
   }
 
   CGSize textSize = [label sizeWithAttributes:attributes];
-  CGSize size = CGSizeMake(MAX(1.0, ceil(textSize.width + borderWidth * 2.0)),
-      MAX(1.0, ceil(textSize.height + borderWidth * 2.0)));
+  CGSize size = CGSizeMake(MAX(1.0, ceil(textSize.width + 2.0 * (borderWidth + horizontalPadding))),
+      MAX(1.0, ceil(textSize.height + 2.0 * (borderWidth + verticalPadding))));
   UIGraphicsBeginImageContextWithOptions(size, NO, 0.0);
   CGRect borderRect = CGRectMake(borderWidth / 2.0, borderWidth / 2.0,
       size.width - borderWidth, size.height - borderWidth);
@@ -70,8 +72,9 @@ static UIImage *GoDrivinPOILabelImage(NSString *imagePath) {
   [[UIColor colorWithRed:18.0 / 255.0 green:54.0 / 255.0 blue:93.0 / 255.0 alpha:1.0] setStroke];
   box.lineWidth = borderWidth;
   [box stroke];
-  CGRect textRect = CGRectMake(borderWidth, borderWidth,
-      size.width - borderWidth * 2.0, size.height - borderWidth * 2.0);
+  CGRect textRect = CGRectMake(borderWidth + horizontalPadding, borderWidth + verticalPadding,
+      size.width - 2.0 * (borderWidth + horizontalPadding),
+      size.height - 2.0 * (borderWidth + verticalPadding));
   [label drawInRect:textRect withAttributes:attributes];
   UIImage *image = UIGraphicsGetImageFromCurrentImageContext();
   UIGraphicsEndImageContext();

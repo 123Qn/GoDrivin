@@ -85,13 +85,15 @@ function patchNavigationSdkPricePins(projectRoot = process.cwd()) {
     float scale = Math.max(0.65f, Math.min(1.8f, (float)Math.pow(1.15, zoom - 12)));
     float maxWidth = 180.0f * density * scale;
     float borderWidth = Math.max(1.0f, density * scale);
+    float horizontalPadding = 3.0f * density * scale;
+    float verticalPadding = 1.0f * density * scale;
     Paint textPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     textPaint.setColor(Color.rgb(18, 54, 93));
     textPaint.setTextAlign(Paint.Align.CENTER);
     textPaint.setTypeface(Typeface.create(Typeface.DEFAULT, Typeface.BOLD));
     textPaint.setTextSize(10.0f * density * scale);
     String text = label == null ? "" : label.trim();
-    float maxTextWidth = maxWidth - borderWidth * 2;
+    float maxTextWidth = maxWidth - 2 * (borderWidth + horizontalPadding);
     if (textPaint.measureText(text) > maxTextWidth) {
       while (!text.isEmpty() && textPaint.measureText(text + "…") > maxTextWidth) {
         text = text.substring(0, text.length() - 1);
@@ -99,8 +101,10 @@ function patchNavigationSdkPricePins(projectRoot = process.cwd()) {
       text += "…";
     }
     Paint.FontMetrics metrics = textPaint.getFontMetrics();
-    int width = Math.max(1, (int)Math.ceil(textPaint.measureText(text) + borderWidth * 2));
-    int height = Math.max(1, (int)Math.ceil(metrics.descent - metrics.ascent + borderWidth * 2));
+    int width = Math.max(1, (int)Math.ceil(textPaint.measureText(text) +
+        2 * (borderWidth + horizontalPadding)));
+    int height = Math.max(1, (int)Math.ceil(metrics.descent - metrics.ascent +
+        2 * (borderWidth + verticalPadding)));
     Bitmap bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888);
     Canvas canvas = new Canvas(bitmap);
     float cornerRadius = 2.0f * density * scale;
