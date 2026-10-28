@@ -4,6 +4,7 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useAuth } from '@/context/AuthContext';
 import { markBookingReceived } from '@/lib/bookingStorage';
 import { loadNavigationParams } from '@/services/navigationReturn';
+import { MaterialCommunityIcons } from '@expo/vector-icons';
 
 
 const API_URL = process.env.EXPO_PUBLIC_API_URL; 
@@ -122,12 +123,11 @@ export default function PaymentSuccessScreen() {
         >
 
             {/* White tick in green circle */}
-            <View className="w-12 h-12 bg-[#02cf02] rounded-full items-center justify-center">
-                <Text className="text-[20px] text-[#FFFFFF]">✔</Text>
+            <View className="w-20 h-20 bg-[#02cf02] rounded-full items-center justify-center">
+                <MaterialCommunityIcons name="check" size={60} color="white" />
             </View>
-
             
-            <Text className="font-gothic-bold text-[24px] text-[#12365D] mt-2.5">
+            <Text className="font-gothic-bold text-[24px] text-[#12365D] mt-3.5">
                 Payment successful!
             </Text>
 
@@ -155,7 +155,7 @@ export default function PaymentSuccessScreen() {
             )}
 
             <TouchableOpacity
-                className="self-start self-center bg-[#FFBD00] my-3 py-3 px-6 rounded-[20px]"
+                className="self-start self-center bg-[#FFBD00] my-4 py-3 px-6 rounded-[20px]"
                 onPress={() => { void returnToMap(); }}
             >
                 <Text className="font-gothic-bold text-[#12365D] text-[16px] tracking-[0.5px]">Return to Map</Text>

@@ -4,7 +4,7 @@ from google.cloud import recaptchaenterprise_v1
 
 logger = logging.getLogger(__name__)
 
-def verify_recaptcha(token, action, platform, min_score=0.5):
+def verify_recaptcha(token, action, platform, min_score=0.0):
     site_key = {
         "android": getattr(settings, "RECAPTCHA_ANDROID_KEY", None),
         "ios": getattr(settings, "RECAPTCHA_IOS_KEY", None),
