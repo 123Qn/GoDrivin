@@ -62,11 +62,26 @@
       "expo-font",
       "expo-image",
       "expo-status-bar",
-      "./plugins/withDynamicHotelPricePins"
+      "./plugins/withDynamicHotelPricePins",
+      [
+        "expo-build-properties",
+        {
+          "android": {
+            "usesCleartextTraffic": true
+          }
+        }
+      ],
+      "./plugins/withDesugaring"
     ],
     "experiments": {
       "typedRoutes": true,
       "reactCompiler": true
+    },
+    "extra": {
+      "router": {},
+      "eas": {
+        "projectId": "bf3fd961-9c26-426c-b6ed-4983b1030692"
+      }
     }
   }
 }

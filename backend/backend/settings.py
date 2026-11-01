@@ -35,11 +35,11 @@ STRIPE_DEMO_MODE = os.getenv("STRIPE_DEMO_MODE", "0") == "1"
 # See https://docs.djangoproject.com/en/4.2/howto/deployment/checklist/
 
 # SECURITY WARNING: keep the secret key used in production secret!
-SECRET_KEY = 'REMOVED'
-GOOGLE_ROUTES_API_KEY = 'REMOVED' # TEMPORARY KEY.
+SECRET_KEY = os.environ["DJANGO_SECRET_KEY"]
+GOOGLE_ROUTES_API_KEY = os.environ.get("GOOGLE_ROUTES_API_KEY")
 
 # SECURITY WARNING: don't run with debug turned on in production!
-DEBUG = True
+DEBUG = os.environ.get("DJANGO_DEBUG", "1") == "1"
 
 ALLOWED_HOSTS = ['*'] # change to {'domain} in production
 
@@ -115,11 +115,11 @@ WSGI_APPLICATION = 'backend.wsgi.application'
 DATABASES = {
     "default": {
         "ENGINE": "django.db.backends.postgresql",
-        "NAME": "dbprototype",
-        "USER": "admin_user",
-        "PASSWORD": "admin_password",
-        "HOST": "localhost",
-        "PORT": "5432",
+        "NAME": os.environ.get("DB_NAME", "dbprototype"),
+        "USER": os.environ.get("DB_USER"),
+        "PASSWORD": os.environ.get("DB_PASSWORD"),
+        "HOST": os.environ.get("DB_HOST", "localhost"),
+        "PORT": os.environ.get("DB_PORT", "5432"),
     }
 }
 
@@ -201,17 +201,16 @@ RECAPTCHA_IOS_KEY = os.environ.get("RECAPTCHA_IOS_KEY")
 GCP_PROJECT_ID = os.environ["GCP_PROJECT_ID"]
 GOOGLE_APPLICATION_CREDENTIALS = os.environ["GOOGLE_APPLICATION_CREDENTIALS"]
 
-#------ Need to move to .env file for security reasons. ------
+# Google OAuth credentials are read from the environment (.env), never hardcoded.
 SOCIALACCOUNT_PROVIDERS = {
     'google': {
         'APP': {
-            'client_id': 'REMOVED',
-            'secret': 'REMOVED',
+            'client_id': os.environ["GOOGLE_OAUTH_CLIENT_ID"],
+            'secret': os.environ["GOOGLE_OAUTH_CLIENT_SECRET"],
             'key': ''
         },
     },
 }
-#--------------------------------------------------------------------------------
 #Pop-up Cross-Origin
 SECURE_CROSS_ORIGIN_OPENER_POLICY = "same-origin-allow-popups"
 
